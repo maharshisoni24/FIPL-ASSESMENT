@@ -1,7 +1,7 @@
 # AGENT_STATE
-## Current phase:          Phase 9 — Decision logic: R1, R4, visibility (completed) -> entering Phase 10 — Solution composition & optional LLM
-## Last completed step:    Implemented solution/decide.py (R1 solvability, R4 weighted KB/code/pattern technical routing, visibility) and tests/test_decide.py (13 passed; practice solvability 20/20, tech routing 20/20)
-## Next step:              Phase 10 — Implement solution/llm.py and solution/compose.py (grounded public solution, technical_solution, C1-C5 citation checks, 10.3 leak scan) and tests
+## Current phase:          Phase 10 — Solution composition (completed) -> entering Phase 11 — Confidence (R7)
+## Last completed step:    Implemented solution/llm.py and solution/compose.py (grounded public solutions, technical_solution, C1-C5 citation checks, 10.3 leak scan) and tests/test_compose.py (16 passed incl. 50-ticket leave-one-out leak test)
+## Next step:              Phase 11 — Implement solution/confidence.py (evidence-based R7 confidence + uncertainty assertion) and check calibration table
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
@@ -13,7 +13,7 @@
 - [x] Phase 7 — Retrieval
 - [x] Phase 8 — Signals, classification (R6) and clarity (R2)
 - [x] Phase 9 — Decision logic: R1, R4, visibility
-- [ ] Phase 10 — Solution composition
+- [x] Phase 10 — Solution composition
 - [ ] Phase 11 — Confidence (R7)
 - [ ] Phase 12 — Telemetry (R8) and output assembly
 - [ ] Phase 13 — predict, evaluate, view commands
@@ -32,6 +32,7 @@
 - `retrieve.py` uses query-normalized BM25 + exact error-code/config-key boosts + module passage aggregation, keeping verbatim `[:500]` substrings for C3 compliance.
 - `signals.py` builds TF-IDF module profiles from clean `MOD-*` notes enriched via 1-step label propagation onto KB tickets; `module_min_score=0.08`.
 - `decide.py` defaults `requires_technical_team` conservatively to `false` unless weighted developer evidence >= `0.45`.
+- `compose.py` enforces C1/C3 citation verification and scrubs all KB-global + ticket-local developer identifiers across all public fields, clarity, reason, and quotes.
 
 ## Spec facts I verified (file + line/section where I saw it)
 - `README.md` (§2.1, §2.2, §2.3, §6): R1–R8 defined; access table §2.2; submission only `report.md` and `metrics.json`.
@@ -42,9 +43,7 @@
 - `data/modules/*.txt` & `docs/REPORT.md`: module note structure & human-written report rules.
 
 ## Commands that work (exact, copy-pasteable)
-- `.venv/bin/pytest -q` -> `13 passed in 0.18s`
-- Practice solvability confusion: `{(False, False): 2, (True, True): 18}` (20/20)
-- Practice tech routing confusion: `{(False, False): 16, (True, True): 4}` (20/20)
+- `.venv/bin/pytest -q` -> `16 passed in 0.48s`
 
 ## Known bugs / TODO
 - `CANDIDATE_NAME` and `LLM_*` env vars are currently unset; will prompt human when generating final `submission/metrics.json`.
