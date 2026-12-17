@@ -1,7 +1,7 @@
 # AGENT_STATE
-## Current phase:          Phase 11 — Confidence (R7) (completed) -> entering Phase 12 — Telemetry (R8) and output assembly
-## Last completed step:    Implemented solution/confidence.py, tests/test_confidence.py, and scripts/calibration.py (18 passed; calibration table recorded)
-## Next step:              Phase 12 — Implement solution/telemetry.py and solution/schema.py (validation + safe fallback builder)
+## Current phase:          Phases 12 & 13 — Telemetry, schema, predict/evaluate/view (completed) -> entering Phase 14 — Test, measure, improve
+## Last completed step:    Implemented solution/telemetry.py, solution/schema.py, solution/access.py, solution/evaluate.py, and tests/test_cli_and_metrics.py (23 passed; validate_submission.py had 0 prediction schema errors on all 20 practice tickets)
+## Next step:              Phase 14 — Run evaluate into runs/, perform general error analysis without overfitting, create tests/extra_tickets.json, and benchmark p50/p95/max latency on >=200 tickets
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
@@ -15,8 +15,8 @@
 - [x] Phase 9 — Decision logic: R1, R4, visibility
 - [x] Phase 10 — Solution composition
 - [x] Phase 11 — Confidence (R7)
-- [ ] Phase 12 — Telemetry (R8) and output assembly
-- [ ] Phase 13 — predict, evaluate, view commands
+- [x] Phase 12 — Telemetry (R8) and output assembly
+- [x] Phase 13 — predict, evaluate, view commands
 - [ ] Phase 14 — Test, measure, improve
 - [ ] Phase 15 — Security hardening and tests
 - [ ] Phase 16 — Repository hygiene and clean-clone test
@@ -34,6 +34,7 @@
 - `decide.py` defaults `requires_technical_team` conservatively to `false` unless weighted developer evidence >= `0.45`.
 - `compose.py` enforces C1/C3 citation verification and scrubs all KB-global + ticket-local developer identifiers across all public fields, clarity, reason, and quotes.
 - `confidence.py` enforces `<= 0.30` whenever citations are empty and penalizes unclear/injection-flagged tickets.
+- `access.py` builds role views strictly via allow-list from CLI flags only; `evaluate.py` refuses to fabricate `CANDIDATE_NAME` if unset.
 
 ## Spec facts I verified (file + line/section where I saw it)
 - `README.md` (§2.1, §2.2, §2.3, §6): R1–R8 defined; access table §2.2; submission only `report.md` and `metrics.json`.
@@ -44,11 +45,12 @@
 - `data/modules/*.txt` & `docs/REPORT.md`: module note structure & human-written report rules.
 
 ## Commands that work (exact, copy-pasteable)
-- `.venv/bin/pytest -q` -> `18 passed in 0.52s`
-- `.venv/bin/python scripts/calibration.py` -> `0.00-0.30: n=10, 60.00%; 0.30-0.60: n=4, 100.00%; 0.80-1.00: n=6, 83.33%`
+- `.venv/bin/pytest -q` -> `23 passed in 1.06s`
+- `.venv/bin/python -m solution predict --input runs/practice_inputs.jsonl --output runs/practice_predictions.jsonl`
+- `.venv/bin/python validation/validate_submission.py --submission submission/ --predictions runs/practice_predictions.jsonl` -> 0 prediction schema errors
 
 ## Known bugs / TODO
-- `CANDIDATE_NAME` and `LLM_*` env vars are currently unset; will prompt human when generating final `submission/metrics.json`.
+- `CANDIDATE_NAME` and `LLM_*` env vars are currently unset; will prompt human before generating final `submission/metrics.json`.
 
 ## Latest metrics (copied FROM the command output, with date/time and command used)
 - Not run yet.
