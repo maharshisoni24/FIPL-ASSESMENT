@@ -31,7 +31,7 @@ Correctness measured as `(solvable_by_ai match AND requires_technical_team match
 - `0.00–0.30`: `n=9`, `correct=7` (`77.78%`) — `['T-20005', 'T-20007', 'T-20008', 'T-20015', 'T-20016', 'T-20017', 'T-20018', 'T-20019', 'T-20020']`
 - `0.30–0.60`: `n=5`, `correct=5` (`100.00%`) — `['T-20003', 'T-20006', 'T-20010', 'T-20012', 'T-20013']`
 - `0.60–0.80`: `n=0`
-- `0.80–1.00`: `n=6`, `correct=6` (`100.00%`? Wait—observed script output: `correct=5, rate=83.33%`, `ids=['T-20001', 'T-20002', 'T-20004', 'T-20009', 'T-20011', 'T-20014']`)
+- `0.80–1.00`: `n=6`, `correct=5` (`83.33%`) — `['T-20001', 'T-20002', 'T-20004', 'T-20009', 'T-20011', 'T-20014']`
 
 ### Leave-One-Out Retrieval Self-Test (`past_tickets.json`)
 - Same-error-code top-3 hit rate (where ≥2 KB tickets share a code): `4/4` (`1.0000`) — `T-10002`, `T-10004`, `T-10015`, `T-10017`.
