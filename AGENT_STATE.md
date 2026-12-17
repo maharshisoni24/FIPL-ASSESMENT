@@ -1,7 +1,7 @@
 # AGENT_STATE
-## Current phase:          Phase 5 — Knowledge-base loader & sanitiser (completed) -> entering Phase 6 — Index
-## Last completed step:    Implemented solution/kb.py (module passages, public/dev split, K3 guard, dev-only identifier extraction) and tests/test_kb.py (3 passed)
-## Next step:              Phase 6 — Implement solution/index.py (deterministic BM25 + error_code/config_key lookup tables) and tests/test_index.py
+## Current phase:          Phase 6 — Index (completed) -> entering Phase 7 — Retrieval
+## Last completed step:    Implemented solution/index.py, base text normalization in solution/signals.py, and tests/test_index.py (5 passed; two index runs produced identical sha256 63ab5605...; FIN-AP-217 -> ['T-10001'])
+## Next step:              Phase 7 — Implement solution/retrieve.py (hybrid exact-code + BM25 + module-note passage retrieval) and leave-one-out self-test
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
@@ -9,7 +9,7 @@
 - [x] Phase 3 — Design
 - [x] Phase 4 — Scaffold
 - [x] Phase 5 — Knowledge-base loader and sanitiser
-- [ ] Phase 6 — Index
+- [x] Phase 6 — Index
 - [ ] Phase 7 — Retrieval
 - [ ] Phase 8 — Signals, classification (R6) and clarity (R2)
 - [ ] Phase 9 — Decision logic: R1, R4, visibility
@@ -25,9 +25,10 @@
 ## Decisions made (with reason, one line each)
 - Initialized git repository in `FIPL-Winter-Assessment26-27-main` to track per-phase commits as required by `instruction.md`.
 - Global `python` binary is absent; `python3` is Python 3.12.3 (a `.venv` provides `python` and `pytest`).
-- Runtime `solution/` uses Python stdlib only (no external runtime deps) so clean-clone setup and deterministic offline fallback never fail; `pytest==9.1.1` is pinned in `requirements.txt`.
+- Runtime `solution/` uses Python stdlib only; `pytest==9.1.1` is pinned in `requirements.txt`.
 - Optional LLM support via stdlib HTTP (`urllib.request`) with 8s timeout, max 1 retry, and automatic fallback to `deterministic-no-llm`.
-- `kb.py` treats everything from `Assigned developer only:` onward as developer-only, and treats `resolution_steps` as developer-only whenever `resolved_by_role == "developer"`.
+- `kb.py` treats everything from `Assigned developer only:` onward as developer-only, and `resolution_steps` as developer-only when `resolved_by_role == "developer"`.
+- Index stores sorted JSON in `index/kb_index.json` with zero timestamps so consecutive builds are byte-identical.
 
 ## Spec facts I verified (file + line/section where I saw it)
 - `README.md` (§2.1, §2.2, §2.3, §6): R1–R8 defined; access table §2.2; submission only `report.md` and `metrics.json`.
@@ -38,10 +39,8 @@
 - `data/modules/*.txt` & `docs/REPORT.md`: module note structure & human-written report rules.
 
 ## Commands that work (exact, copy-pasteable)
-- `python3 --version` -> `Python 3.12.3`
-- `.venv/bin/python -m solution --help` -> prints subcommands `{index,predict,evaluate,view}`
-- `.venv/bin/pytest -q tests/test_kb.py` -> `3 passed in 0.02s`
-- `python3 scripts/audit_data.py` -> audited 60 past tickets & 20 practice tickets
+- `.venv/bin/pytest -q` -> `5 passed in 0.06s`
+- `.venv/bin/python -m solution index --tickets data/tickets/past_tickets.json` -> repeatable sha256 `63ab5605b55af982c5ea5909d1f9a1cb9c25bdaf04032f5167d8107b6849f991`
 
 ## Known bugs / TODO
 - `CANDIDATE_NAME` and `LLM_*` env vars are currently unset; will prompt human when generating final `submission/metrics.json`.
