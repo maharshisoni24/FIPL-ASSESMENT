@@ -1,3 +1,35 @@
+## How to run this solution
+
+> Python 3.10+ required. Runtime uses Python standard library only (zero external runtime dependencies), with an optional HTTP LLM integration via `.env`.
+
+### Setup from a fresh clone
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Set CANDIDATE_NAME in .env (and optionally LLM_PROVIDER / LLM_MODEL / LLM_API_KEY)
+```
+
+### Run commands (from repo root)
+
+```bash
+python -m solution index --tickets data/tickets/past_tickets.json
+python -m solution predict --input my_tickets.jsonl --output predictions.jsonl
+python -m solution evaluate --gold data/tickets/practice_tickets.json --out submission/metrics.json
+python -m solution view --predictions predictions.jsonl --ticket-id T-90001 --role client
+python -m solution view --predictions predictions.jsonl --ticket-id T-90001 --role developer --user dev_17 --assigned-to dev_17
+```
+
+### Run tests
+
+```bash
+pytest -q
+```
+
+---
+
 # Intern Assignment: AI Support Ticket Assistant
 
 > ## Important: report writing rules
