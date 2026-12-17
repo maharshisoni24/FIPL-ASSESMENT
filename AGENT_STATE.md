@@ -1,12 +1,12 @@
 # AGENT_STATE
-## Current phase:          Phase 2 — Audit the data (completed) -> entering Phase 3 — Design
-## Last completed step:    Wrote and ran scripts/audit_data.py; audited all 60 past tickets and 20 practice input styles
-## Next step:              Phase 3 — Write docs/DESIGN_NOTES.md with pipeline stages, R1–R8 mapping, failure policy, security design, and dependencies
+## Current phase:          Phase 3 — Design (completed) -> entering Phase 4 — Scaffold
+## Last completed step:    Created docs/DESIGN_NOTES.md with pipeline stages, R1–R8 mapping, unclear policy, failure policy, security design, dependencies, and assumptions
+## Next step:              Phase 4 — Scaffold solution/, tests/, requirements.txt, .env.example, update .gitignore and README.md, and verify `python -m solution --help`
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
 - [x] Phase 2 — Audit the data
-- [ ] Phase 3 — Design
+- [x] Phase 3 — Design
 - [ ] Phase 4 — Scaffold
 - [ ] Phase 5 — Knowledge-base loader and sanitiser
 - [ ] Phase 6 — Index
@@ -25,6 +25,8 @@
 ## Decisions made (with reason, one line each)
 - Initialized git repository in `FIPL-Winter-Assessment26-27-main` to track per-phase commits as required by `instruction.md`.
 - Global `python` binary is absent; `python3` is Python 3.12.3 (a `.venv` will provide `python` as well).
+- Runtime `solution/` uses Python stdlib only (no external runtime deps) so clean-clone setup and deterministic offline fallback never fail; `pytest` is used for tests.
+- Optional LLM support via stdlib HTTP (`urllib.request`) with 8s timeout, max 1 retry, and automatic fallback to `deterministic-no-llm`.
 
 ## Spec facts I verified (file + line/section where I saw it)
 - `README.md` (§2.1, §2.2, §2.3, §6): R1–R8 defined. R1=solvable_by_ai (non-support like training/new report -> manual); R2=clarity (missing_information + suggested_rewrite); R3=propose solution grounded in KB (past tickets + module notes, no invented sources); R4=requires_technical_team (dev vs client/support); R5=developer fixes private (access table §2.2: client sees solution + "escalated to technical team" only; support/functional/unassigned dev see solution + "ticket is technical" + short non-technical summary; assigned dev sees solution + technical_solution); R6=classify module (`finance`, `inventory`, `sales`, `procurement`, `hr_payroll`, `other`); R7=honest confidence + say unsure if no data; R8=record cost & latency. Performance target >=95% of tickets in <=15s. Submission must contain ONLY `submission/report.md` and `submission/metrics.json`.
