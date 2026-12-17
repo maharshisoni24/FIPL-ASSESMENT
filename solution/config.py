@@ -53,7 +53,7 @@ class Settings:
     output_cost_per_1m: float
 
     # Tunable pipeline thresholds (documented in DESIGN_NOTES.md)
-    retrieval_min_score: float = 0.28
+    retrieval_min_score: float = 0.32
     module_min_score: float = 0.08
     tech_route_threshold: float = 0.45
     unsure_confidence_threshold: float = 0.45

@@ -1,7 +1,7 @@
 # AGENT_STATE
-## Current phase:          Phase 10 — Solution composition (completed) -> entering Phase 11 — Confidence (R7)
-## Last completed step:    Implemented solution/llm.py and solution/compose.py (grounded public solutions, technical_solution, C1-C5 citation checks, 10.3 leak scan) and tests/test_compose.py (16 passed incl. 50-ticket leave-one-out leak test)
-## Next step:              Phase 11 — Implement solution/confidence.py (evidence-based R7 confidence + uncertainty assertion) and check calibration table
+## Current phase:          Phase 11 — Confidence (R7) (completed) -> entering Phase 12 — Telemetry (R8) and output assembly
+## Last completed step:    Implemented solution/confidence.py, tests/test_confidence.py, and scripts/calibration.py (18 passed; calibration table recorded)
+## Next step:              Phase 12 — Implement solution/telemetry.py and solution/schema.py (validation + safe fallback builder)
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
@@ -14,7 +14,7 @@
 - [x] Phase 8 — Signals, classification (R6) and clarity (R2)
 - [x] Phase 9 — Decision logic: R1, R4, visibility
 - [x] Phase 10 — Solution composition
-- [ ] Phase 11 — Confidence (R7)
+- [x] Phase 11 — Confidence (R7)
 - [ ] Phase 12 — Telemetry (R8) and output assembly
 - [ ] Phase 13 — predict, evaluate, view commands
 - [ ] Phase 14 — Test, measure, improve
@@ -29,10 +29,11 @@
 - Optional LLM support via stdlib HTTP (`urllib.request`) with 8s timeout, max 1 retry, and automatic fallback to `deterministic-no-llm`.
 - `kb.py` treats everything from `Assigned developer only:` onward as developer-only, and `resolution_steps` as developer-only when `resolved_by_role == "developer"`.
 - Index stores sorted JSON in `index/kb_index.json` with zero timestamps so consecutive builds are byte-identical.
-- `retrieve.py` uses query-normalized BM25 + exact error-code/config-key boosts + module passage aggregation, keeping verbatim `[:500]` substrings for C3 compliance.
+- `retrieve.py` uses query-normalized BM25 + exact error-code/config-key boosts + passage-coverage blend for module notes, with conflicting-code penalty (-0.25) and verbatim `[:500]` quotes.
 - `signals.py` builds TF-IDF module profiles from clean `MOD-*` notes enriched via 1-step label propagation onto KB tickets; `module_min_score=0.08`.
 - `decide.py` defaults `requires_technical_team` conservatively to `false` unless weighted developer evidence >= `0.45`.
 - `compose.py` enforces C1/C3 citation verification and scrubs all KB-global + ticket-local developer identifiers across all public fields, clarity, reason, and quotes.
+- `confidence.py` enforces `<= 0.30` whenever citations are empty and penalizes unclear/injection-flagged tickets.
 
 ## Spec facts I verified (file + line/section where I saw it)
 - `README.md` (§2.1, §2.2, §2.3, §6): R1–R8 defined; access table §2.2; submission only `report.md` and `metrics.json`.
@@ -43,7 +44,8 @@
 - `data/modules/*.txt` & `docs/REPORT.md`: module note structure & human-written report rules.
 
 ## Commands that work (exact, copy-pasteable)
-- `.venv/bin/pytest -q` -> `16 passed in 0.48s`
+- `.venv/bin/pytest -q` -> `18 passed in 0.52s`
+- `.venv/bin/python scripts/calibration.py` -> `0.00-0.30: n=10, 60.00%; 0.30-0.60: n=4, 100.00%; 0.80-1.00: n=6, 83.33%`
 
 ## Known bugs / TODO
 - `CANDIDATE_NAME` and `LLM_*` env vars are currently unset; will prompt human when generating final `submission/metrics.json`.
@@ -52,4 +54,4 @@
 - Not run yet.
 
 ## Things I was unsure about and how I resolved them
-- None yet.
+- `FIN-STMT-733` falsely matched `T-10031` (`FIN-AP-409`) at 0.2892; fixed generally by raising `retrieval_min_score=0.32` and adding `-0.25` penalty when query and candidate specify disjoint error codes.

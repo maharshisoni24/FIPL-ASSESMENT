@@ -68,7 +68,7 @@ def retrieve_sources(
     ticket: dict[str, Any],
     index_data: dict[str, Any],
     predicted_module: str | None = None,
-    min_score: float = 0.28,
+    min_score: float = 0.32,
     top_k_tickets: int = 5,
     top_k_notes: int = 3,
     exclude_ids: set[str] | None = None,
@@ -111,10 +111,12 @@ def retrieve_sources(
 
         mod_hint = predicted_module or (raw_module if raw_module in ("finance", "inventory", "sales", "procurement", "hr_payroll") else None)
         mod_bonus = 0.04 if (mod_hint and tdoc.get("raw_module") == mod_hint) else 0.0
+        # Penalize if both query and candidate specify error codes with zero overlap
+        code_conflict_penalty = -0.25 if (q_codes and doc_codes and not code_overlap) else 0.0
 
-        score = min(1.0, bm25_score * 0.72 + code_bonus + cfg_bonus + version_bonus + mod_bonus)
+        score = min(1.0, max(0.0, bm25_score * 0.72 + code_bonus + cfg_bonus + version_bonus + mod_bonus + code_conflict_penalty))
         # Do not let a weak module/version match pass without real lexical or code overlap
-        if not code_overlap and not cfg_overlap and bm25_score < 0.22:
+        if not code_overlap and not cfg_overlap and bm25_score < 0.26:
             continue
         if score < min_score:
             continue
@@ -153,9 +155,16 @@ def retrieve_sources(
         # Require >=2 distinct matched terms or strong single-passage match for bullets
         if len(matched_terms) < 2 and bm25_score < 0.38:
             continue
+        # Short bullet passages should not be over-penalized by long query wording
+        doc_unique = set(ndoc.get("tokens") or [])
+        doc_idf_total = sum(_idf(t, n_corpus["df"], n_corpus["n_docs"]) for t in doc_unique) or 1.0
+        matched_idf = sum(_idf(t, n_corpus["df"], n_corpus["n_docs"]) for t in matched_terms)
+        passage_cov = min(1.0, matched_idf / doc_idf_total) if len(matched_terms) >= 2 else 0.0
+
         bullet_bonus = 0.08 if ndoc.get("is_bullet") else 0.0
         mod_bonus = 0.06 if (predicted_module and ndoc.get("module") == predicted_module) else 0.0
-        score = min(1.0, bm25_score * 0.85 + bullet_bonus + mod_bonus)
+        blended = 0.60 * bm25_score + 0.40 * passage_cov
+        score = min(1.0, blended * 0.88 + bullet_bonus + mod_bonus)
         if score < min_score:
             continue
 
