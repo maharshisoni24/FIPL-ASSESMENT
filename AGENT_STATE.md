@@ -1,7 +1,7 @@
 # AGENT_STATE
-## Current phase:          Phases 12 & 13 — Telemetry, schema, predict/evaluate/view (completed) -> entering Phase 14 — Test, measure, improve
-## Last completed step:    Implemented solution/telemetry.py, solution/schema.py, solution/access.py, solution/evaluate.py, and tests/test_cli_and_metrics.py (23 passed; validate_submission.py had 0 prediction schema errors on all 20 practice tickets)
-## Next step:              Phase 14 — Run evaluate into runs/, perform general error analysis without overfitting, create tests/extra_tickets.json, and benchmark p50/p95/max latency on >=200 tickets
+## Current phase:          Phases 14 & 15 — Test, measure, improve & Security hardening (completed) -> entering Phase 16 — Repository hygiene & clean-clone test
+## Last completed step:    Completed Phase 14-15 error analysis, general retrieval/clarity improvements, tests/extra_tickets.json, tests/test_extra_and_security.py, and scripts/latency_bench.py (26 passed; p95=5.78ms on 240 synthetic tickets)
+## Next step:              Phase 16 — Verify .env.example vs getenv audit, secret scan, clean-clone test in fresh temp dir; then ask human for CANDIDATE_NAME to generate submission/metrics.json and prepare docs/REPORT_FACTS.md (Phase 17)
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
@@ -17,8 +17,8 @@
 - [x] Phase 11 — Confidence (R7)
 - [x] Phase 12 — Telemetry (R8) and output assembly
 - [x] Phase 13 — predict, evaluate, view commands
-- [ ] Phase 14 — Test, measure, improve
-- [ ] Phase 15 — Security hardening and tests
+- [x] Phase 14 — Test, measure, improve
+- [x] Phase 15 — Security hardening and tests
 - [ ] Phase 16 — Repository hygiene and clean-clone test
 - [ ] Phase 17 — Hand-off
 
@@ -29,8 +29,8 @@
 - Optional LLM support via stdlib HTTP (`urllib.request`) with 8s timeout, max 1 retry, and automatic fallback to `deterministic-no-llm`.
 - `kb.py` treats everything from `Assigned developer only:` onward as developer-only, and `resolution_steps` as developer-only when `resolved_by_role == "developer"`.
 - Index stores sorted JSON in `index/kb_index.json` with zero timestamps so consecutive builds are byte-identical.
-- `retrieve.py` uses query-normalized BM25 + exact error-code/config-key boosts + passage-coverage blend for module notes, with conflicting-code penalty (-0.25) and verbatim `[:500]` quotes.
-- `signals.py` builds TF-IDF module profiles from clean `MOD-*` notes enriched via 1-step label propagation onto KB tickets; `module_min_score=0.08`.
+- `retrieve.py` uses query-normalized BM25 + exact error-code/config-key boosts + passage-coverage blend for module notes, with `retrieval_min_score=0.32`, `note_min_score=0.27`, conflicting-code penalty (-0.25), and verbatim `[:500]` quotes.
+- `signals.py` builds TF-IDF module profiles from clean `MOD-*` notes enriched via 1-step label propagation onto KB tickets + error-code prefix propagation from retrieved neighbours; `module_min_score=0.08`; clarity strips error codes before checking standalone numbers.
 - `decide.py` defaults `requires_technical_team` conservatively to `false` unless weighted developer evidence >= `0.45`.
 - `compose.py` enforces C1/C3 citation verification and scrubs all KB-global + ticket-local developer identifiers across all public fields, clarity, reason, and quotes.
 - `confidence.py` enforces `<= 0.30` whenever citations are empty and penalizes unclear/injection-flagged tickets.
@@ -45,15 +45,19 @@
 - `data/modules/*.txt` & `docs/REPORT.md`: module note structure & human-written report rules.
 
 ## Commands that work (exact, copy-pasteable)
-- `.venv/bin/pytest -q` -> `23 passed in 1.06s`
-- `.venv/bin/python -m solution predict --input runs/practice_inputs.jsonl --output runs/practice_predictions.jsonl`
-- `.venv/bin/python validation/validate_submission.py --submission submission/ --predictions runs/practice_predictions.jsonl` -> 0 prediction schema errors
+- `.venv/bin/pytest -q` -> `26 passed in 1.31s`
+- `.venv/bin/python scripts/calibration.py` -> `0.00-0.30: n=9 (77.78%), 0.30-0.60: n=5 (100.00%), 0.80-1.00: n=6 (83.33%)`
+- `.venv/bin/python scripts/latency_bench.py` -> `x86_64 / Linux-6.11.0-24-generic-x86_64-with-glibc2.39`, Python `3.12.3`, `deterministic-no-llm`, network=no, n=240 synthetic, wall=1.2502s, `p50=5.13ms, p95=5.78ms (0.005780s), max=8.57ms`
 
 ## Known bugs / TODO
-- `CANDIDATE_NAME` and `LLM_*` env vars are currently unset; will prompt human before generating final `submission/metrics.json`.
+- `CANDIDATE_NAME` is unset; must ask human before running final `evaluate --out submission/metrics.json`.
+- Module classification misses 3/20 on practice (`T-20012` predicted `procurement` vs `inventory`; `T-20017`, `T-20020` predicted `other` below `module_min_score`); citation misses 1/15 (`T-20005` cited `MOD-PROCUREMENT` instead of `T-10047`).
 
 ## Latest metrics (copied FROM the command output, with date/time and command used)
-- Not run yet.
+- `CANDIDATE_NAME=PracticeCheck .venv/bin/python -m solution evaluate --gold data/tickets/practice_tickets.json --out runs/practice_metrics.json` (2026-12-17):
+  `solvability_accuracy: 1.0, clarity_f1: 1.0, technical_routing_f1: 1.0, citation_hit_rate: 0.9333, avg_cost_usd_per_ticket: 0.0`
+- `CANDIDATE_NAME=ExtraCheck .venv/bin/python -m solution evaluate --gold tests/extra_tickets.json --out runs/extra_metrics.json` (2026-12-17):
+  `solvability_accuracy: 1.0, clarity_f1: 1.0, technical_routing_f1: 1.0, citation_hit_rate: 1.0, avg_cost_usd_per_ticket: 0.0`
 
 ## Things I was unsure about and how I resolved them
-- `FIN-STMT-733` falsely matched `T-10031` (`FIN-AP-409`) at 0.2892; fixed generally by raising `retrieval_min_score=0.32` and adding `-0.25` penalty when query and candidate specify disjoint error codes.
+- Error codes like `FIN-AP-217` caused `\b\d+\b` to trigger `has_concrete_value=True` in clarity detection; fixed by stripping `ERROR_CODE_RE` before counting standalone numbers and words.

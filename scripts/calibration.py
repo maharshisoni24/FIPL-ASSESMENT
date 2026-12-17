@@ -29,7 +29,12 @@ def main() -> None:
     for item in practice:
         inp, gold = item["input"], item["gold"]
         sig = extract_signals(inp)
-        th, nh = retrieve_sources(inp, idx, min_score=settings.retrieval_min_score)
+        th, nh = retrieve_sources(
+            inp,
+            idx,
+            min_score=settings.retrieval_min_score,
+            note_min_score=settings.note_min_score,
+        )
         mc = classify_module(inp, sig, idx, th, min_score=settings.module_min_score)
         cl = assess_clarity(sig, mc.module)
         dec = decide_ticket(sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)

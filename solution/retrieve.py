@@ -69,6 +69,7 @@ def retrieve_sources(
     index_data: dict[str, Any],
     predicted_module: str | None = None,
     min_score: float = 0.32,
+    note_min_score: float | None = None,
     top_k_tickets: int = 5,
     top_k_notes: int = 3,
     exclude_ids: set[str] | None = None,
@@ -165,7 +166,8 @@ def retrieve_sources(
         mod_bonus = 0.06 if (predicted_module and ndoc.get("module") == predicted_module) else 0.0
         blended = 0.60 * bm25_score + 0.40 * passage_cov
         score = min(1.0, blended * 0.88 + bullet_bonus + mod_bonus)
-        if score < min_score:
+        eff_note_min = min_score if note_min_score is None else note_min_score
+        if score < eff_note_min:
             continue
 
         quote = ndoc["text"][:500]

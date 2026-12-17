@@ -33,6 +33,7 @@ def predict_one(
             ticket,
             index_data,
             min_score=settings.retrieval_min_score,
+            note_min_score=settings.note_min_score,
         )
         mod_cls = classify_module(
             ticket,
@@ -48,6 +49,7 @@ def predict_one(
                 index_data,
                 predicted_module=mod_cls.module,
                 min_score=settings.retrieval_min_score,
+                note_min_score=settings.note_min_score,
             )
 
         clarity = assess_clarity(signals, mod_cls.module)

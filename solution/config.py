@@ -54,6 +54,7 @@ class Settings:
 
     # Tunable pipeline thresholds (documented in DESIGN_NOTES.md)
     retrieval_min_score: float = 0.32
+    note_min_score: float = 0.27
     module_min_score: float = 0.08
     tech_route_threshold: float = 0.45
     unsure_confidence_threshold: float = 0.45

@@ -48,8 +48,16 @@ _TEXT_REPLACEMENTS = {
     "voided": "cancel",
     "void": "cancel",
     "cartons": "carton",
-    "boxes": "box",
+    "boxes": "carton",
+    "box": "carton",
     "pieces": "piece",
+    "blank": "empty",
+    "screen": "page",
+    "screens": "page",
+    "product": "part",
+    "products": "part",
+    "day": "date",
+    "days": "date",
     "doubled": "double",
     "twice": "double",
     "shortened": "short",
@@ -360,7 +368,7 @@ def classify_module(
         if prefix in prefix_map:
             scores[prefix_map[prefix]] += 0.35
 
-    # Strong retrieved-ticket content support (ignore noisy raw_module; infer module from ticket's public content)
+    # Strong retrieved-ticket content support (ignore noisy raw_module; infer module from ticket's public content & error prefix)
     for hit in (retrieved_tickets or [])[:3]:
         tdoc = hit.doc
         t_blob = " ".join([tdoc.get("subject", ""), tdoc.get("root_cause", ""), tdoc.get("public_part", "")])
@@ -368,6 +376,10 @@ def classify_module(
         best_m, best_v = max(t_scores.items(), key=lambda x: x[1])
         if best_v >= 0.10:
             scores[best_m] += 0.22 * hit.score
+        for code in tdoc.get("error_codes") or []:
+            prefix = code.split("-")[0]
+            if prefix in prefix_map:
+                scores[prefix_map[prefix]] += 0.25 * hit.score
 
     # Ticket's own raw module is only a tiny weak hint (RT4)
     raw_mod = ticket.get("module")
@@ -402,8 +414,10 @@ def assess_clarity(
     """Assess whether ticket contains actionable information (R2)."""
     combined = f"{signals.clean_subject}. {signals.clean_description}".strip(". ")
     low = combined.lower()
+    # Strip error codes before checking standalone numbers/quantities or token count
+    low_no_codes = ERROR_CODE_RE.sub(" ", combined).lower()
+    desc_word_count = len(ERROR_CODE_RE.sub(" ", signals.clean_description).split())
     desc_tokens = tokenize(signals.clean_description)
-    all_tokens = tokenize(combined)
 
     missing: list[str] = []
     for pat, label in _EXPLICIT_MISSING_PATTERNS:
@@ -412,7 +426,7 @@ def assess_clarity(
 
     # Check vague/underspecified tickets with no concrete details
     is_vague_plea = bool(_VAGUE_PLEA_RE.search(low))
-    has_concrete_value = bool(_CONCRETE_NUMBER_OR_DATE_RE.search(low))
+    has_concrete_value = bool(_CONCRETE_NUMBER_OR_DATE_RE.search(low_no_codes))
     has_self_question = bool(_SELF_CONTAINED_QUESTION_RE.search(low))
     has_clear_symptom = bool(_CLEAR_SYMPTOM_CUES_RE.search(low))
 
@@ -421,14 +435,14 @@ def assess_clarity(
 
     # Vague plea or bare error code with little context and no concrete facts
     if not missing and not has_self_question and not has_clear_symptom:
-        if is_vague_plea and len(desc_tokens) <= 10 and not has_concrete_value:
+        if is_vague_plea and desc_word_count <= 10 and not has_concrete_value:
             if any(w in low for w in ("upload", "import", "bank file", "count", "catalogue", "pdf", "print")):
                 missing.append("sample file, upload profile, or screenshot")
             elif any(w in low for w in ("bill", "order", "invoice", "customer", "supplier", "employee", "staff", "leave", "pay")):
                 missing.append("specific document, order, or employee reference")
             else:
                 missing.append("affected record ID and steps to reproduce")
-        elif signals.error_codes and len(desc_tokens) <= 8 and not has_concrete_value and not has_clear_symptom:
+        elif signals.error_codes and desc_word_count <= 8 and not has_concrete_value and not has_clear_symptom:
             if any(w in low for w in ("upload", "import", "file")):
                 missing.append("sample file and failing row/column details")
             else:
