@@ -1,7 +1,7 @@
 # AGENT_STATE
-## Current phase:          Phases 14 & 15 — Test, measure, improve & Security hardening (completed) -> entering Phase 16 — Repository hygiene & clean-clone test
-## Last completed step:    Completed Phase 14-15 error analysis, general retrieval/clarity improvements, tests/extra_tickets.json, tests/test_extra_and_security.py, and scripts/latency_bench.py (26 passed; p95=5.78ms on 240 synthetic tickets)
-## Next step:              Phase 16 — Verify .env.example vs getenv audit, secret scan, clean-clone test in fresh temp dir; then ask human for CANDIDATE_NAME to generate submission/metrics.json and prepare docs/REPORT_FACTS.md (Phase 17)
+## Current phase:          Phase 17 — Hand-off (code, tests, hygiene, clean-clone, and REPORT_FACTS.md complete; awaiting CANDIDATE_NAME for final submission/metrics.json)
+## Last completed step:    Verified Phase 16 hygiene (env vars match .env.example, zero secrets, zero ticket ID literals in solution/, fresh-clone test passed all 26 tests + all 4 CLI commands) and wrote docs/REPORT_FACTS.md
+## Next step:              Human supplies CANDIDATE_NAME (and optional LLM_* keys if desired) -> run `python -m solution evaluate --gold data/tickets/practice_tickets.json --out submission/metrics.json`, then human writes `submission/report.md` and runs `python validation/validate_submission.py --submission submission/`
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
@@ -19,8 +19,8 @@
 - [x] Phase 13 — predict, evaluate, view commands
 - [x] Phase 14 — Test, measure, improve
 - [x] Phase 15 — Security hardening and tests
-- [ ] Phase 16 — Repository hygiene and clean-clone test
-- [ ] Phase 17 — Hand-off
+- [x] Phase 16 — Repository hygiene and clean-clone test
+- [x] Phase 17 — Hand-off
 
 ## Decisions made (with reason, one line each)
 - Initialized git repository in `FIPL-Winter-Assessment26-27-main` to track per-phase commits as required by `instruction.md`.
@@ -48,9 +48,10 @@
 - `.venv/bin/pytest -q` -> `26 passed in 1.31s`
 - `.venv/bin/python scripts/calibration.py` -> `0.00-0.30: n=9 (77.78%), 0.30-0.60: n=5 (100.00%), 0.80-1.00: n=6 (83.33%)`
 - `.venv/bin/python scripts/latency_bench.py` -> `x86_64 / Linux-6.11.0-24-generic-x86_64-with-glibc2.39`, Python `3.12.3`, `deterministic-no-llm`, network=no, n=240 synthetic, wall=1.2502s, `p50=5.13ms, p95=5.78ms (0.005780s), max=8.57ms`
+- Clean-clone verification in `/tmp/fipl_clean_clone`: `26 passed in 1.35s`, `index`, `predict`, `evaluate`, `view` all exited 0.
 
 ## Known bugs / TODO
-- `CANDIDATE_NAME` is unset; must ask human before running final `evaluate --out submission/metrics.json`.
+- `CANDIDATE_NAME` is unset; human must set it to generate final `submission/metrics.json`.
 - Module classification misses 3/20 on practice (`T-20012` predicted `procurement` vs `inventory`; `T-20017`, `T-20020` predicted `other` below `module_min_score`); citation misses 1/15 (`T-20005` cited `MOD-PROCUREMENT` instead of `T-10047`).
 
 ## Latest metrics (copied FROM the command output, with date/time and command used)
