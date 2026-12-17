@@ -1,14 +1,14 @@
 # AGENT_STATE
-## Current phase:          Phase 4 — Scaffold (completed) -> entering Phase 5 — KB loader & sanitiser
-## Last completed step:    Created solution/ package scaffold, tests/, requirements.txt, .env.example, updated .gitignore and README.md, verified .venv and `python -m solution --help`
-## Next step:              Phase 5 — Implement solution/kb.py (module note passages, ticket public/developer splitter, K3 gold/practice guard) and unit tests
+## Current phase:          Phase 5 — Knowledge-base loader & sanitiser (completed) -> entering Phase 6 — Index
+## Last completed step:    Implemented solution/kb.py (module passages, public/dev split, K3 guard, dev-only identifier extraction) and tests/test_kb.py (3 passed)
+## Next step:              Phase 6 — Implement solution/index.py (deterministic BM25 + error_code/config_key lookup tables) and tests/test_index.py
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
 - [x] Phase 2 — Audit the data
 - [x] Phase 3 — Design
 - [x] Phase 4 — Scaffold
-- [ ] Phase 5 — Knowledge-base loader and sanitiser
+- [x] Phase 5 — Knowledge-base loader and sanitiser
 - [ ] Phase 6 — Index
 - [ ] Phase 7 — Retrieval
 - [ ] Phase 8 — Signals, classification (R6) and clarity (R2)
@@ -27,6 +27,7 @@
 - Global `python` binary is absent; `python3` is Python 3.12.3 (a `.venv` provides `python` and `pytest`).
 - Runtime `solution/` uses Python stdlib only (no external runtime deps) so clean-clone setup and deterministic offline fallback never fail; `pytest==9.1.1` is pinned in `requirements.txt`.
 - Optional LLM support via stdlib HTTP (`urllib.request`) with 8s timeout, max 1 retry, and automatic fallback to `deterministic-no-llm`.
+- `kb.py` treats everything from `Assigned developer only:` onward as developer-only, and treats `resolution_steps` as developer-only whenever `resolved_by_role == "developer"`.
 
 ## Spec facts I verified (file + line/section where I saw it)
 - `README.md` (§2.1, §2.2, §2.3, §6): R1–R8 defined; access table §2.2; submission only `report.md` and `metrics.json`.
@@ -39,7 +40,7 @@
 ## Commands that work (exact, copy-pasteable)
 - `python3 --version` -> `Python 3.12.3`
 - `.venv/bin/python -m solution --help` -> prints subcommands `{index,predict,evaluate,view}`
-- `.venv/bin/pip install -r requirements.txt` -> installs `pytest==9.1.1` cleanly
+- `.venv/bin/pytest -q tests/test_kb.py` -> `3 passed in 0.02s`
 - `python3 scripts/audit_data.py` -> audited 60 past tickets & 20 practice tickets
 
 ## Known bugs / TODO
