@@ -1,11 +1,11 @@
 # AGENT_STATE
-## Current phase:          Phase 1 — Read the specs (completed) -> entering Phase 2 — Audit the data
-## Last completed step:    Read all Phase 1 spec files and recorded digests in AGENT_STATE.md
-## Next step:              Phase 2 — Write and run scripts/audit_data.py to audit past_tickets.json and practice_tickets.json
+## Current phase:          Phase 2 — Audit the data (completed) -> entering Phase 3 — Design
+## Last completed step:    Wrote and ran scripts/audit_data.py; audited all 60 past tickets and 20 practice input styles
+## Next step:              Phase 3 — Write docs/DESIGN_NOTES.md with pipeline stages, R1–R8 mapping, failure policy, security design, and dependencies
 ## Phase checklist:
 - [x] Phase 0 — Orient
 - [x] Phase 1 — Read the specs
-- [ ] Phase 2 — Audit the data
+- [x] Phase 2 — Audit the data
 - [ ] Phase 3 — Design
 - [ ] Phase 4 — Scaffold
 - [ ] Phase 5 — Knowledge-base loader and sanitiser
@@ -37,6 +37,12 @@
 
 ## Commands that work (exact, copy-pasteable)
 - `python3 --version` -> `Python 3.12.3`
+- `python3 scripts/audit_data.py` -> audited 60 past tickets & 20 practice tickets:
+  - Past roles: `{'developer': 10, 'functional': 20, 'support': 30}`
+  - Past `Assigned developer only` count: 10 (`T-10002, T-10004, T-10015, T-10032, T-10034, T-10039, T-10043, T-10049, T-10053, T-10058`)
+  - Past raw `module`: `{'None': 15, 'finance': 9, 'hr_payroll': 5, 'inventory': 5, 'other': 4, 'procurement': 6, 'sales': 16}` (contains deliberate mislabels)
+  - Past empty `error_codes`: 36/60; prefixes: `['FIN', 'HR', 'INV', 'PRC', 'SAL', 'SEC', 'SYS']` (22 distinct codes); `config_keys`: 0
+  - Practice gold aggregate combos `(solvable, is_clear, requires_technical_team)`: `(False, False, False): 1, (False, True, False): 1, (True, False, False): 4, (True, False, True): 1, (True, True, False): 10, (True, True, True): 3`; non-empty `relevant_source_ids`: 15/20; modules: `finance=4, hr_payroll=4, inventory=4, other=1, procurement=3, sales=4`
 
 ## Known bugs / TODO
 - `CANDIDATE_NAME` and `LLM_*` env vars are currently unset; will need user input or explicit handling before final `submission/metrics.json`.
