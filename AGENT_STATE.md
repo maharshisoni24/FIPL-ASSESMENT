@@ -1,10 +1,10 @@
 # AGENT_STATE
-## Current phase:          Phase 0 — Orient
-## Last completed step:    Verified repo tree and Section 2 files exist; verified Python 3.12.3
-## Next step:              Phase 1 — Read all specification files in order and record digests
+## Current phase:          Phase 1 — Read the specs (completed) -> entering Phase 2 — Audit the data
+## Last completed step:    Read all Phase 1 spec files and recorded digests in AGENT_STATE.md
+## Next step:              Phase 2 — Write and run scripts/audit_data.py to audit past_tickets.json and practice_tickets.json
 ## Phase checklist:
 - [x] Phase 0 — Orient
-- [ ] Phase 1 — Read the specs
+- [x] Phase 1 — Read the specs
 - [ ] Phase 2 — Audit the data
 - [ ] Phase 3 — Design
 - [ ] Phase 4 — Scaffold
@@ -27,8 +27,13 @@
 - Global `python` binary is absent; `python3` is Python 3.12.3 (a `.venv` will provide `python` as well).
 
 ## Spec facts I verified (file + line/section where I saw it)
-- All Section 2 files confirmed present via `find` in `FIPL-Winter-Assessment26-27-main/`.
-- Installed global packages include `pytest 9.1.1`, `jsonschema 4.10.3`, `pydantic 2.13.5`, `numpy 2.4.4`, `scipy 1.18.1`, `requests 2.31.0`, `python-dotenv 1.2.3`.
+- `README.md` (§2.1, §2.2, §2.3, §6): R1–R8 defined. R1=solvable_by_ai (non-support like training/new report -> manual); R2=clarity (missing_information + suggested_rewrite); R3=propose solution grounded in KB (past tickets + module notes, no invented sources); R4=requires_technical_team (dev vs client/support); R5=developer fixes private (access table §2.2: client sees solution + "escalated to technical team" only; support/functional/unassigned dev see solution + "ticket is technical" + short non-technical summary; assigned dev sees solution + technical_solution); R6=classify module (`finance`, `inventory`, `sales`, `procurement`, `hr_payroll`, `other`); R7=honest confidence + say unsure if no data; R8=record cost & latency. Performance target >=95% of tickets in <=15s. Submission must contain ONLY `submission/report.md` and `submission/metrics.json`.
+- `data/README.md` (§1–§3): KB = 5 module notes (`MOD-FINANCE`, `MOD-INVENTORY`, `MOD-SALES`, `MOD-PROCUREMENT`, `MOD-HR_PAYROLL`) + `data/tickets/past_tickets.json`. Ticket `module` field in both past and incoming tickets can be wrong or null. `past_tickets.json` has `root_cause`, `solution`, `resolution_steps`, `error_codes`, `config_keys`, `resolved_by_role` (`functional`, `support`, `developer`), `time_to_resolve_hours`. `practice_tickets.json` is `[{"input": ..., "gold": ...}]`, never to enter KB; `gold.solvable_by_ai` is true for genuine support problems even if no KB answer exists.
+- `docs/BUILD.md` (§1, §3, §4): 4 required CLI commands verbatim from repo root: (1) `python -m solution index --tickets data/tickets/past_tickets.json` (repeatable), (2) `python -m solution predict --input my_tickets.jsonl --output predictions.jsonl` (1 output line per input line, same ticket_id, never skip), (3) `python -m solution evaluate --gold data/tickets/practice_tickets.json --out submission/metrics.json`, (4) `python -m solution view --predictions predictions.jsonl --ticket-id T-90001 --role client` and `--role developer --user dev_17 --assigned-to dev_17`. Python >=3.10; `.env.example` required; README must have setup steps from fresh clone.
+- `validation/VALIDATION.md` (§1, §2) & `validation/validate_submission.py`: 5 metrics rounded to 4 decimals: `solvability_accuracy`, `clarity_f1` (positive = `is_clear == false`), `technical_routing_f1` (positive = `requires_technical_team == true`), `citation_hit_rate` (over tickets with non-empty `gold.relevant_source_ids`: >=1 predicted citation id in gold list; 0 if none), `avg_cost_usd_per_ticket`. F1 special cases: 0 pred pos & 0 gold pos -> 1.0; 0 pred pos & >0 gold pos -> 0.0. `validate_submission.py --submission submission/ [--predictions preds.jsonl]` checks schemas, 4-decimal rounding, report structure/word limits, and exact match between report section 6 and `metrics.json`.
+- `data/schema/*.json` & `examples/prediction.example.json`: `ticket_input.schema.json` requires `ticket_id` (`^T-[0-9]{4,6}$`), `created_at`, `client_id`, `subject`, `description`, optional `priority` (`P1`–`P4`), `module`, `attachments_text`, `additionalProperties: false`. `prediction.schema.json` requires 11 fields (`ticket_id`, `solvable_by_ai`, `clarity`, `classification`, `requires_technical_team`, `visibility`, `solution`, `technical_solution`, `citations`, `confidence`, `telemetry`), optional `similar_ticket_ids`, `debug`; `solvable_by_ai.reason` maxLength 400; `citations[].quote` maxLength 500; `solution.audience` enum `["client", "functional", "support", "developer"]`; `visibility` enum `["direct", "technical_restricted", "manual"]`. `metrics.schema.json` requires `schema_version="1.0"`, `candidate_name`, `dataset`, `n_tickets` (>=1), `metrics` (exact 5 keys), `additionalProperties: false`.
+- `data/modules/*.txt`: 5 informal support-desk note files (~22-23 lines each). Each describes main flows, middle paragraphs with branch/operational context or edge-case notes (often with "not sure", "ask functional"), and a bulleted list of 6–7 common small fixes/problems.
+- `docs/REPORT.md`: Human writes `submission/report.md` from `submission_templates/report.md` (<=1200 words, exact 7 `##` headings, 1 Mermaid diagram, no HTML/images/comments, numbers match `metrics.json`). Agent must NOT write/edit `report.md`; agent prepares `docs/REPORT_FACTS.md` instead.
 
 ## Commands that work (exact, copy-pasteable)
 - `python3 --version` -> `Python 3.12.3`
