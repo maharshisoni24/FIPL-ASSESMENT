@@ -63,18 +63,22 @@ def make_fallback_prediction(
     latency_ms: float = 0.0,
     model: str = "deterministic-no-llm",
 ) -> dict[str, Any]:
-    """Build valid safe fallback prediction (Section 9 failure policy)."""
+    """Build valid safe fallback prediction (Section 9 / A10 failure policy)."""
+    tid = str(ticket_id or "UNKNOWN-L0")
     return {
-        "ticket_id": str(ticket_id or "UNKNOWN"),
+        "ticket_id": tid,
         "solvable_by_ai": {
             "value": False,
             "confidence": 0.0,
             "reason": "Processing failed; routed to a person.",
         },
         "clarity": {
-            "is_clear": True,
-            "missing_information": [],
-            "suggested_rewrite": None,
+            "is_clear": False,
+            "missing_information": ["processing failed"],
+            "suggested_rewrite": (
+                f"Ticket {tid} could not be processed automatically; please resubmit "
+                "valid ticket JSON with subject, description, and affected module."
+            ),
         },
         "classification": {"module": "other"},
         "requires_technical_team": False,

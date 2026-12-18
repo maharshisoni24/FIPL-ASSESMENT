@@ -49,6 +49,7 @@ class Settings:
     llm_api_key: str
     llm_base_url: str
     llm_timeout_seconds: float
+    ticket_deadline_seconds: float
     input_cost_per_1m: float
     output_cost_per_1m: float
 
@@ -59,7 +60,6 @@ class Settings:
     module_min_score: float = 0.08
     tech_route_threshold: float = 0.45
     unsure_confidence_threshold: float = 0.45
-    ticket_deadline_seconds: float = 12.0
     max_ticket_chars: int = 8000
     max_citations: int = 4
     max_similar_tickets: int = 3
@@ -77,6 +77,10 @@ def get_settings() -> Settings:
         timeout = float(os.environ.get("LLM_TIMEOUT_SECONDS", "8") or "8")
     except ValueError:
         timeout = 8.0
+    try:
+        deadline = float(os.environ.get("TICKET_DEADLINE_SECONDS", "12") or "12")
+    except ValueError:
+        deadline = 12.0
 
     default_in, default_out = DEFAULT_MODEL_PRICES_PER_1M.get(model, (0.0, 0.0))
     try:
@@ -95,6 +99,7 @@ def get_settings() -> Settings:
         llm_api_key=api_key,
         llm_base_url=base_url,
         llm_timeout_seconds=min(timeout, 8.0),
+        ticket_deadline_seconds=min(max(deadline, 2.0), 14.0),
         input_cost_per_1m=in_cost,
         output_cost_per_1m=out_cost,
     )

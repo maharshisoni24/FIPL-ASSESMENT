@@ -9,7 +9,7 @@ from .decide import DecisionResult
 from .kb import _extract_dev_identifiers
 from .llm import call_llm_json
 from .retrieve import RetrievedSource
-from .signals import ClarityResult, TicketSignals
+from .signals import ClarityResult, TicketSignals, tokenize
 
 _DEV_MARKER_SCAN_RE = re.compile(r"assigned\s+developer\s+only\s*:?", re.IGNORECASE)
 _NEUTRAL_TECH_SUMMARY = (
@@ -124,12 +124,46 @@ def _build_technical_solution(
     }
 
 
+def _is_llm_output_grounded(
+    summary: str,
+    steps: list[str],
+    public_snippets: list[str],
+    ticket_text: str,
+    min_overlap_ratio: float = 0.25,
+) -> bool:
+    """Verify every LLM summary/step shares content tokens with public KB snippets (A9)."""
+    kb_tokens = set()
+    for snip in public_snippets:
+        kb_tokens.update(tokenize(snip))
+    if not kb_tokens:
+        return False
+    allowed_tokens = kb_tokens | set(tokenize(ticket_text))
+
+    # Reject any fabricated hotfix/dev identifiers not present in public KB snippets
+    snippet_blob = " ".join(public_snippets)
+    allowed_idents = _extract_dev_identifiers(snippet_blob)
+    for sent in [summary, *steps]:
+        out_idents = _extract_dev_identifiers(sent)
+        if out_idents - allowed_idents:
+            return False
+        sent_toks = set(tokenize(sent))
+        if len(sent_toks) >= 3:
+            kb_overlap = len(sent_toks & kb_tokens)
+            allowed_overlap = len(sent_toks & allowed_tokens)
+            if (kb_overlap / len(sent_toks)) < min_overlap_ratio and kb_overlap < 2:
+                return False
+            if (allowed_overlap / len(sent_toks)) < 0.35:
+                return False
+    return True
+
+
 def _build_public_direct_solution(
     signals: TicketSignals,
     clarity: ClarityResult,
     ticket_hits: list[RetrievedSource],
     note_hits: list[RetrievedSource],
     settings: Settings,
+    deadline_ts: float | None = None,
 ) -> tuple[dict[str, Any], int, int, str]:
     """Compose public solution from public KB parts only (Rule C4 when empty)."""
     if not ticket_hits and not note_hits:
@@ -190,6 +224,15 @@ def _build_public_direct_solution(
             "Write a concise JSON object {\"summary\": str, \"steps\": [str]} grounded ONLY in the provided KB snippets. "
             "Never invent IDs, settings, or hotfixes."
         )
+        public_snippets = [
+            " ".join(
+                part
+                for part in (h.doc.get("public_part", ""), *h.doc.get("public_steps", []), h.quote)
+                if part
+            )
+            for h in (ticket_hits[:2] + note_hits[:2])
+            if h.quote or h.doc.get("public_part")
+        ]
         kb_snippets = "\n".join(
             f"- [{h.source_id}]: {h.quote}" for h in (ticket_hits[:2] + note_hits[:2]) if h.quote
         )
@@ -198,16 +241,33 @@ def _build_public_direct_solution(
             f"Description: {signals.clean_description[:1200]}\n<<<END_UNTRUSTED_TICKET_DATA>>>\n\n"
             f"Public KB snippets:\n{kb_snippets}"
         )
-        parsed, in_tok, out_tok, model_used = call_llm_json(sys_prompt, usr_prompt, settings)
+        parsed, in_tok, out_tok, model_used = call_llm_json(
+            sys_prompt, usr_prompt, settings, deadline_ts=deadline_ts
+        )
         if isinstance(parsed, dict) and isinstance(parsed.get("summary"), str) and isinstance(parsed.get("steps"), list):
             clean_steps = [str(s).strip() for s in parsed["steps"] if str(s).strip()]
-            if parsed["summary"].strip() and clean_steps:
+            clean_sum = parsed["summary"].strip()
+            if clean_sum and clean_steps and _is_llm_output_grounded(
+                clean_sum,
+                clean_steps,
+                public_snippets,
+                f"{signals.clean_subject} {signals.clean_description}",
+            ):
                 return (
-                    {"summary": parsed["summary"].strip(), "steps": clean_steps, "audience": "support"},
+                    {"summary": clean_sum, "steps": clean_steps, "audience": "support"},
                     in_tok,
                     out_tok,
                     model_used,
                 )
+        # Even on grounding rejection, still return token usage? No: deterministic text was used; keep 0 or actual tokens?
+        # Wait: if provider charged tokens on an ungrounded call, record the tokens & cost honestly while using deterministic text!
+        if model_used != "deterministic-no-llm":
+            return (
+                {"summary": summary, "steps": steps, "audience": "support"},
+                in_tok,
+                out_tok,
+                model_used,
+            )
 
     audience = "support"
     if any("client" in s.lower() or "employee" in s.lower() for s in steps) and len(ticket_hits) == 0:
@@ -248,6 +308,7 @@ def compose_prediction_parts(
     note_hits: list[RetrievedSource],
     index_data: dict[str, Any],
     settings: Settings,
+    deadline_ts: float | None = None,
 ) -> CompositionResult:
     """Compose solution, technical_solution, citations, and enforce 10.3 leak scan."""
     used_sources = ticket_hits[:2] + note_hits[:2]
@@ -273,7 +334,7 @@ def compose_prediction_parts(
         technical_solution = _build_technical_solution(signals, ticket_hits)
     else:
         solution, in_tok, out_tok, model_used = _build_public_direct_solution(
-            signals, clarity, ticket_hits, note_hits, settings
+            signals, clarity, ticket_hits, note_hits, settings, deadline_ts=deadline_ts
         )
         technical_solution = None
 

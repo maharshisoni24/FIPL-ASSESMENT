@@ -24,10 +24,13 @@ def predict_one(
     index_data: dict[str, Any],
     settings: Settings,
     exclude_ids: set[str] | None = None,
+    line_number: int = 0,
 ) -> dict[str, Any]:
     """Run full ticket pipeline on one untrusted ticket dict, never raising."""
     t0 = start_timer()
-    tid = str(ticket.get("ticket_id") or "UNKNOWN")
+    deadline_ts = t0 + settings.ticket_deadline_seconds
+    raw_tid = ticket.get("ticket_id")
+    tid = str(raw_tid).strip() if isinstance(raw_tid, str) and raw_tid.strip() else f"UNKNOWN-L{line_number}"
     try:
         signals = extract_signals(ticket, max_chars=settings.max_ticket_chars)
         ticket_hits, note_hits = retrieve_sources(
@@ -76,6 +79,7 @@ def predict_one(
             note_hits,
             index_data,
             settings,
+            deadline_ts=deadline_ts,
         )
         conf = compute_confidence(
             signals,
@@ -167,10 +171,10 @@ def run_predict_file(
                 ticket = json.loads(stripped)
                 if not isinstance(ticket, dict):
                     raise ValueError("JSON line is not an object")
-                pred = predict_one(ticket, index_data, settings)
+                pred = predict_one(ticket, index_data, settings, line_number=line_no)
             except Exception as exc:  # noqa: BLE001
                 m = _BEST_EFFORT_TID_RE.search(stripped)
-                tid = m.group(1) if m else "UNKNOWN"
+                tid = m.group(1) if (m and m.group(1).strip()) else f"UNKNOWN-L{line_no}"
                 print(f"[predict] Line {line_no} ({tid}) malformed: {exc}", file=sys.stderr)
                 pred = make_fallback_prediction(tid, latency_ms=0.0)
             fout.write(json.dumps(pred, ensure_ascii=False) + "\n")

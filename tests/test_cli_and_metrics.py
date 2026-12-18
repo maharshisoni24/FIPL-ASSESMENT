@@ -18,6 +18,9 @@ def test_metrics_math_and_f1_special_cases():
     # Empty positives on both sides -> F1 = 1.0; empty citations -> hit_rate = 0.0
     p_clear = make_fallback_prediction("T-1")
     p_clear["solvable_by_ai"]["value"] = True
+    p_clear["clarity"]["is_clear"] = True
+    p_clear["clarity"]["missing_information"] = []
+    p_clear["clarity"]["suggested_rewrite"] = None
     pairs_zero = [
         (
             p_clear,
@@ -103,23 +106,42 @@ def test_predict_one_line_each_and_failure_fallback(tmp_path, monkeypatch):
     idx_dir = tmp_path / "idx"
     inp_path = tmp_path / "in.jsonl"
     out_path = tmp_path / "out.jsonl"
-    huge_desc = "X" * 100_000 + " non-ascii हिंदी"
+    huge_desc = "X" * 100_000 + " non-ascii हिंदी 🚀"
 
     lines = [
         json.dumps({"ticket_id": "T-90001", "created_at": "2026-01-01T00:00:00Z", "client_id": "C-1", "subject": "Bill", "description": "FIN-AP-217"}),
-        "",  # blank line ignored
-        '{"ticket_id": "T-90002", broken json',  # malformed JSON
-        json.dumps({"ticket_id": "T-90003", "description": huge_desc}),  # missing subject + 100KB
+        "",  # blank line ignored (line 2)
+        '{"ticket_id": "T-90002", broken json',  # malformed JSON with ID (line 3)
+        '{"broken": true',  # malformed JSON without ID -> UNKNOWN-L4 (line 4)
+        '[1, 2, 3]',  # non-object JSON -> UNKNOWN-L5 (line 5)
+        json.dumps({"ticket_id": "T-90003", "description": huge_desc}),  # missing subject + 100KB + emoji (line 6)
+        json.dumps({"ticket_id": "T-90005", "subject": None, "description": None}),  # null fields (line 7)
+        json.dumps({"ticket_id": "T-90001", "subject": "Duplicate ID", "description": "FIN-AP-217 again"}),  # duplicate ID (line 8)
     ]
     inp_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     count = run_predict_file(inp_path, out_path, index_dir=idx_dir)
-    assert count == 3
+    assert count == 7
     out_lines = [json.loads(l) for l in out_path.read_text(encoding="utf-8").splitlines() if l.strip()]
-    assert [o["ticket_id"] for o in out_lines] == ["T-90001", "T-90002", "T-90003"]
+    assert [o["ticket_id"] for o in out_lines] == [
+        "T-90001",
+        "T-90002",
+        "UNKNOWN-L4",
+        "UNKNOWN-L5",
+        "T-90003",
+        "T-90005",
+        "T-90001",
+    ]
     schema = load_prediction_schema()
     for o in out_lines:
         assert validate_against_schema(o, schema) == []
+
+    # Fallback records have is_clear=False, missing_information=["processing failed"], non-empty suggested_rewrite
+    for fb_line in (out_lines[1], out_lines[2], out_lines[3]):
+        assert fb_line["visibility"] == "manual"
+        assert fb_line["clarity"]["is_clear"] is False
+        assert fb_line["clarity"]["missing_information"] == ["processing failed"]
+        assert isinstance(fb_line["clarity"]["suggested_rewrite"], str) and fb_line["clarity"]["suggested_rewrite"]
 
     # Inject exception inside retrieval -> still returns valid fallback prediction
     import solution.evaluate as ev
@@ -127,6 +149,8 @@ def test_predict_one_line_each_and_failure_fallback(tmp_path, monkeypatch):
     fb = ev.predict_one({"ticket_id": "T-90004", "subject": "s", "description": "d"}, load_or_build_index(index_dir=idx_dir), get_settings())
     assert fb["ticket_id"] == "T-90004"
     assert fb["visibility"] == "manual"
+    assert fb["clarity"]["is_clear"] is False
+    assert fb["clarity"]["missing_information"] == ["processing failed"]
     assert validate_against_schema(fb, schema) == []
 
 

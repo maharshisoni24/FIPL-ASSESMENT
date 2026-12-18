@@ -1,7 +1,8 @@
-"""Optional bounded HTTP LLM adapter with timeout, single retry, and deterministic fallback."""
+"""Optional bounded HTTP LLM adapter with per-ticket deadline, single retry, and fallback."""
 
 import json
 import sys
+import time
 from typing import Any
 import urllib.error
 import urllib.request
@@ -25,16 +26,23 @@ def call_llm_json(
     system_prompt: str,
     user_prompt: str,
     settings: Settings,
+    deadline_ts: float | None = None,
 ) -> tuple[dict[str, Any] | None, int, int, str]:
-    """Call configured LLM expecting JSON response; fall back cleanly on any failure."""
+    """Call configured LLM expecting JSON response within per-ticket deadline."""
     provider = settings.llm_provider.lower()
     if not provider or (provider != "ollama" and not settings.llm_api_key):
         return None, 0, 0, "deterministic-no-llm"
 
     model = settings.llm_model
-    timeout = min(max(settings.llm_timeout_seconds, 1.0), 8.0)
+    eff_deadline = deadline_ts if deadline_ts is not None else (time.perf_counter() + settings.ticket_deadline_seconds)
 
     for attempt in range(2):
+        remaining = eff_deadline - time.perf_counter()
+        if remaining < 2.0:
+            print("[llm] Skipping LLM call: insufficient remaining ticket deadline", file=sys.stderr)
+            return None, 0, 0, "deterministic-no-llm"
+        timeout = max(0.5, min(settings.llm_timeout_seconds, remaining - 1.0))
+
         try:
             if provider == "openai" or provider == "openai_compatible":
                 base = (settings.llm_base_url or "https://api.openai.com/v1").rstrip("/")
@@ -110,8 +118,9 @@ def call_llm_json(
             print(f"[llm] Unsupported LLM_PROVIDER={provider!r}; using deterministic fallback", file=sys.stderr)
             return None, 0, 0, "deterministic-no-llm"
 
-        except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError, json.JSONDecodeError) as exc:
-            if attempt == 0:
+        except (urllib.error.URLError, TimeoutError, OSError, KeyError, IndexError, ValueError, json.JSONDecodeError) as exc:
+            rem_after = eff_deadline - time.perf_counter()
+            if attempt == 0 and rem_after >= 3.0:
                 continue
             print(f"[llm] Fallback to deterministic after error: {exc}", file=sys.stderr)
             return None, 0, 0, "deterministic-no-llm"
