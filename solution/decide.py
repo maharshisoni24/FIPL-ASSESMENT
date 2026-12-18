@@ -7,31 +7,33 @@ from typing import Any
 from .retrieve import RetrievedSource
 from .signals import TicketSignals
 
+# Generic request-type patterns motivated by KB non-support tickets (T-10008, T-10023..T-10028)
 _NON_SUPPORT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\b(?:training|workshop)\b.*\b(?:quote|staff|team|session|arrange|price)\b|\b(?:want|need)\s+(?:a\s+)?(?:workshop|training)\b", re.I),
-     "Training or workshop request routed to account management."),
-    (re.compile(r"\b(?:licence|license)\s+(?:renewal|cost|price|pricing|quote)\b|\b(?:what\s+will|give\s+a)\s+(?:price|quote|cost)\b", re.I),
+    (re.compile(r"\btraining\b", re.I),  # T-10025: payroll training request
+     "Training request routed to account management."),
+    (re.compile(r"\b(?:licence|license)\s+(?:renewal|cost|price|quote)\b", re.I),  # T-10028: licence renewal price
      "Commercial pricing or licence quotation routed to account management."),
-    (re.compile(r"\b(?:build|create|develop|add)\s+(?:us\s+)?(?:a\s+)?new\s+(?:\w+\s+){0,3}(?:feature|report|dashboard|screen|coupon|offers?|integration|connection)\b|\bnever\s+had\s+\w+\s+here\b", re.I),
+    (re.compile(r"\b(?:build|create|develop)\s+(?:us\s+)?(?:a\s+)?new\s+(?:screen|dashboard|report|feature|connection)\b", re.I),  # T-10008, T-10027
      "New feature or custom build request routed to the project team."),
-    (re.compile(r"\b(?:data\s+migration|bring\s+\w+\s+years\s+of\s+records|move\s+old\s+data)\b", re.I),
+    (re.compile(r"\b(?:bring|move)\s+.*\bold\s+(?:system|data|records)\b", re.I),  # T-10026: old data migration
      "Data migration project request routed to the project team."),
-    (re.compile(r"\b(?:office\s+vpn|vpn\s+will\s+not\s+connect|blank\s+text\s+editor|keyboard\s+layout|hardware\s+repair)\b", re.I),
+    (re.compile(r"\b(?:office\s+vpn|vpn\s+will\s+not\s+connect|keyboard\s+layout)\b", re.I),  # T-10023, T-10024
      "Client network or hardware issue outside ERP support routed to client IT."),
 )
 
+# Generic defect cues motivated by developer-resolved KB tickets (T-10002, T-10004, T-10015, T-10032, T-10043, T-10049, T-10053, T-10058)
 _TECH_DEFECT_PATTERNS: tuple[tuple[re.Pattern[str], float, str], ...] = (
-    (re.compile(r"\b(?:token\s+service|background\s+service|worker|spooler|renderer)\b.*\b(?:stopped|down|crash|dead)\b|\bservice\s+shows?\s+stopped\b", re.I),
+    (re.compile(r"\b(?:token\s+service|worker|spooler|renderer)\b.*\b(?:stopped|down)\b|\bservice\s+shows?\s+stopped\b", re.I),  # T-10004
      0.65, "Stopped backend service cue"),
-    (re.compile(r"\b(?:deadlock|lock\s+wait|database\s+lock|blocked\s+by\s+another)\b", re.I),
+    (re.compile(r"\b(?:deadlock|lock\s+wait|database\s+lock|blocked\s+by\s+another)\b", re.I),  # T-10002, T-10015
      0.65, "Database lock or blocking job cue"),
-    (re.compile(r"\b(?:one\s+(?:press|click|request)\s+(?:makes?|gives?)\s+two|browser\s+sent\s+(?:it\s+)?once)\b", re.I),
+    (re.compile(r"\b(?:one\s+press\s+makes?\s+two|timed-out.*twice|processed\s+twice)\b", re.I),  # T-10043
      0.60, "Duplicate record creation on single save"),
-    (re.compile(r"\b(?:doubled\s+after|counted\s+twice|twice\s+as\s+high)\b", re.I),
+    (re.compile(r"\b(?:counted\s+twice|days\s+doubled)\b", re.I),  # T-10053
      0.48, "Duplicated batch/summary calculation"),
-    (re.compile(r"\b(?:since|after)\s+(?:the\s+)?update\b.*\b(?:pdf\s+empty|blank|missing|loses?\s+lines|stopped?\s+at|preparing)\b", re.I),
+    (re.compile(r"\b(?:since|after)\s+(?:the\s+)?update\b.*\b(?:blank|stops?\s+at|preparing)\b", re.I),  # T-10032, T-10049, T-10058
      0.60, "Post-update rendering or job regression"),
-    (re.compile(r"\b(?:hotfix|patch|stack\s+trace|sql\s+error|exception)\b", re.I),
+    (re.compile(r"\b(?:hotfix|patch|stack\s+trace|sql\s+error)\b", re.I),  # T-10034, T-10043, T-10049, T-10053
      0.50, "Explicit software defect or hotfix cue"),
 )
 

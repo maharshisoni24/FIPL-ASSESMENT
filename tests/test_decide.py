@@ -9,8 +9,8 @@ from solution.signals import extract_signals
 def test_non_support_routes_to_manual(tmp_path):
     idx = load_or_build_index(index_dir=tmp_path)
     for subj, desc in [
-        ("Training session", "We want a workshop quote for staff on payroll."),
-        ("New report", "Please build a new custom margin dashboard feature."),
+        ("Training session", "We need a payroll training session for new staff."),
+        ("New report", "Please build a new dashboard feature."),
         ("Licence cost", "What will next year's licence renewal price be for 20 users?"),
     ]:
         t = {"subject": subj, "description": desc, "attachments_text": None}

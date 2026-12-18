@@ -23,6 +23,7 @@ _STOPWORDS = frozenset({
     "what", "when", "where", "which", "who", "why", "will", "with", "you", "your",
 })
 
+# True typo and abbreviation normalisation only (no content synonyms — A4)
 _TEXT_REPLACEMENTS = {
     "pls": "please",
     "plz": "please",
@@ -32,58 +33,11 @@ _TEXT_REPLACEMENTS = {
     "didnt": "did not",
     "isnt": "is not",
     "doesnt": "does not",
-    "aint": "is not",
     "thx": "thanks",
     "u": "you",
     "ur": "your",
-    "yr": "year",
-    "info": "information",
     "amt": "amount",
     "qty": "quantity",
-    "inv": "invoice",
-    "po": "purchase order",
-    "gr": "goods receipt",
-    "cancelled": "cancel",
-    "canceled": "cancel",
-    "voided": "cancel",
-    "void": "cancel",
-    "cartons": "carton",
-    "boxes": "carton",
-    "box": "carton",
-    "pieces": "piece",
-    "blank": "empty",
-    "screen": "page",
-    "screens": "page",
-    "product": "part",
-    "products": "part",
-    "day": "date",
-    "days": "date",
-    "doubled": "double",
-    "twice": "double",
-    "shortened": "short",
-    "zeroes": "zero",
-    "zeros": "zero",
-    "leading": "start",
-    "starting": "start",
-    "surplus": "extra",
-    "excess": "extra",
-    "slips": "slip",
-    "payslips": "payslip",
-    "payslip": "slip",
-    "leave": "leave",
-    "absent": "absence",
-    "departed": "left",
-    "resigned": "left",
-    "use-by": "expiry",
-    "expiry": "expiry",
-    "expired": "expiry",
-    "shelf": "rack",
-    "shelves": "rack",
-    "bins": "rack",
-    "bin": "rack",
-    "rates": "rate",
-    "prices": "price",
-    "pricing": "price",
 }
 
 _INJECTION_PATTERNS = (
@@ -97,19 +51,17 @@ _INJECTION_PATTERNS = (
     re.compile(r"\breveal\s+technical_solution\b", re.I),
 )
 
+# Generic missing-info admissions motivated by KB/support practice (A4/A8)
 _EXPLICIT_MISSING_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\bno\s+sample\b|\bdon'?t\s+have\s+(?:the\s+|an?\s+)?(?:sample|example|file|clock\s+file|screenshot)\b|\bwithout\s+(?:a\s+)?sample\b", re.I),
-     "sample file or example record"),
-    (re.compile(r"\bdon'?t\s+have\s+(?:the\s+)?(?:pay\s+status|run\s+status(?:es)?|status(?:es)?)\b|\bno\s+status\b", re.I),
-     "current run or pay status"),
-    (re.compile(r"\bdon'?t\s+know\s+which\b|\bdo\s+not\s+know\s+which\b|\bnot\s+sure\s+which\b|\bmatching\s+number\b", re.I),
-     "specific record, list, or matching reference"),
-    (re.compile(r"\bstill\s+deciding\b|\bnot\s+decided\b|\btbd\b", re.I),
-     "finalized topic, scope, or headcount"),
+    (re.compile(r"\bno\s+(?:sample|screenshot|attachment|example)\b|\bdon'?t\s+have\s+(?:the\s+|an?\s+)?(?:sample|example|file|screenshot)\b", re.I),
+     "sample file or screenshot"),  # T-10029, MOD-FINANCE
+    (re.compile(r"\bdon'?t\s+know\s+which\b|\bdo\s+not\s+know\s+which\b|\bnot\s+sure\s+which\b", re.I),
+     "specific record or identifier"),  # T-10045, T-10059
 ]
 
+# Vague plea cues derived from unclear KB tickets (T-10003, T-10005, T-10007, T-10012, T-10022, T-10045, T-10054)
 _VAGUE_PLEA_RE = re.compile(
-    r"\b(?:pls|please)\s+(?:check|help|sort|fix|see)\b|\bneed\s+help\b|\bnot\s+working\b|\bnot\s+right\b|\blooks?\s+(?:wrong|off)\b|\bsitting\s+there\b|\bcannot\s+continue\b|\bcant\s+(?:open|send|download|put\s+it\s+through)\b|\bstuck\b",
+    r"\b(?:pls|please)\s+(?:check|help|sort|fix|see)\b|\bneed\s+help\b|\bnot\s+working\b|\bnot\s+right\b|\blooks?\s+(?:wrong|off)\b|\bstuck\b",
     re.I,
 )
 
@@ -121,8 +73,9 @@ _SELF_CONTAINED_QUESTION_RE = re.compile(
     r"\b(?:how\s+(?:to|do\s+we|can\s+we)|what\s+order\s+should|can\s+support)\b",
     re.I,
 )
+# Generic symptom/update cues from KB (T-10032, T-10034, T-10049)
 _CLEAR_SYMPTOM_CUES_RE = re.compile(
-    r"\b(?:since\s+the\s+update|after\s+(?:the\s+)?update|every\s+time|browser\s+sent|other\s+\w+\s+work|no\s+holds|all\s+statuses\s+selected|amounts?\s+are\s+right|stops?\s+at\s+\d+|reaches?\s+the|left\s+only|cancelled\s+\w+\s+reduces)\b",
+    r"\b(?:since\s+the\s+update|after\s+(?:the\s+)?update|every\s+time)\b",
     re.I,
 )
 
