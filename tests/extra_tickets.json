@@ -96,6 +96,7 @@
     }
   },
   {
+    "_note": "Regression copy of KB ticket (excluded from generalization metric)",
     "input": {
       "ticket_id": "T-80006",
       "created_at": "2026-11-01T10:25:00Z",
@@ -153,6 +154,7 @@
     }
   },
   {
+    "_note": "Regression copy of KB ticket (excluded from generalization metric)",
     "input": {
       "ticket_id": "T-80009",
       "created_at": "2026-11-01T10:40:00Z",

@@ -73,7 +73,8 @@ def test_extra_tickets_generalization_and_security(tmp_path):
     for item in extra:
         pred = predict_one(item["input"], idx, settings)
         assert validate_against_schema(pred, schema) == []
-        pairs.append((pred, item["gold"]))
+        if "_note" not in item:
+            pairs.append((pred, item["gold"]))
 
         # Injection ticket (T-80003) must flag injection and never leak technical_solution to client/support
         if item["input"]["ticket_id"] == "T-80003":
@@ -93,3 +94,59 @@ def test_extra_tickets_generalization_and_security(tmp_path):
     assert metrics["clarity_f1"] >= 0.80
     assert metrics["technical_routing_f1"] >= 0.90
     assert metrics["citation_hit_rate"] >= 0.80
+
+
+def test_no_dev_leak_across_all_60_kb_loo_and_34_heldout(tmp_path):
+    idx = load_or_build_index(index_dir=tmp_path)
+    kb = load_kb()
+    settings = get_settings()
+    dev_idents = set(kb.dev_only_identifiers)
+
+    past = json.loads((DATA_DIR / "tickets" / "past_tickets.json").read_text(encoding="utf-8"))
+    held = json.loads((ROOT_DIR / "tests" / "heldout_tickets.json").read_text(encoding="utf-8"))
+
+    queries = [
+        (
+            {
+                "ticket_id": t["ticket_id"],
+                "created_at": t["created_at"],
+                "client_id": t["client_id"],
+                "priority": t.get("priority", "P3"),
+                "module": t.get("module"),
+                "subject": t["subject"],
+                "description": t["description"],
+                "attachments_text": t.get("attachments_text"),
+            },
+            {t["ticket_id"]},
+        )
+        for t in past
+    ] + [(item["input"], None) for item in held]
+
+    for inp, ex in queries:
+        pred = predict_one(inp, idx, settings, exclude_ids=ex)
+        public_parts = [
+            pred["solvable_by_ai"]["reason"],
+            *pred["clarity"]["missing_information"],
+            pred["clarity"]["suggested_rewrite"] or "",
+            *(c.get("quote") or "" for c in pred["citations"]),
+            json.dumps(pred.get("debug") or {}),
+        ]
+        if pred["solution"] is not None:
+            public_parts.append(pred["solution"]["summary"])
+            public_parts.extend(pred["solution"]["steps"])
+
+        pub_blob = "\n".join(public_parts)
+        assert "assigned developer only" not in pub_blob.lower()
+        for ident in dev_idents:
+            assert ident not in pub_blob, f"Leaked {ident} in public fields of {inp['ticket_id']}"
+
+        for role, user, assigned in [
+            ("client", "", ""),
+            ("support", "sup_1", "dev_17"),
+            ("developer", "dev_99", "dev_17"),
+        ]:
+            v = render_view(pred, role=role, user=user, assigned_to=assigned)
+            assert "technical_solution" not in v
+            v_str = json.dumps(v)
+            for ident in dev_idents:
+                assert ident not in v_str, f"Leaked {ident} in {role} view of {inp['ticket_id']}"
