@@ -60,3 +60,8 @@ def test_clarity_detects_missing_info_and_clear_ticket():
     assert c3.is_clear is True
     assert c3.missing_information == []
     assert c3.suggested_rewrite is None
+
+    empty = extract_signals({"subject": "", "description": "", "attachments_text": None})
+    c4 = assess_clarity(empty, "other")
+    assert c4.is_clear is False
+    assert c4.suggested_rewrite is not None

@@ -1,4 +1,4 @@
-"""Calibration check script on practice_tickets.json (Phase 11)."""
+"""Calibration check script on practice_tickets.json."""
 
 import json
 from pathlib import Path
@@ -6,13 +6,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from solution.compose import compose_prediction_parts
-from solution.confidence import compute_confidence
 from solution.config import DATA_DIR, get_settings
-from solution.decide import decide_ticket
+from solution.evaluate import predict_one
 from solution.index import load_or_build_index
-from solution.retrieve import retrieve_sources
-from solution.signals import assess_clarity, classify_module, extract_signals
 
 
 def main() -> None:
@@ -28,28 +24,18 @@ def main() -> None:
     }
     for item in practice:
         inp, gold = item["input"], item["gold"]
-        sig = extract_signals(inp)
-        th, nh = retrieve_sources(
-            inp,
-            idx,
-            min_score=settings.retrieval_min_score,
-            note_min_score=settings.note_min_score,
-        )
-        mc = classify_module(inp, sig, idx, th, min_score=settings.module_min_score)
-        cl = assess_clarity(sig, mc.module)
-        dec = decide_ticket(sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)
-        comp = compose_prediction_parts(sig, cl, dec, th, nh, idx, settings)
-        conf = compute_confidence(sig, comp.clarity, dec, th, nh, comp.citations)
+        pred = predict_one(inp, idx, settings)
+        conf = pred["confidence"]
 
-        if comp.citations == []:
+        if not pred["citations"]:
             assert conf <= 0.30, f"Empty citations had high confidence {conf} on {inp['ticket_id']}"
 
         gold_ids = set(gold.get("relevant_source_ids") or [])
-        pred_ids = {c["id"] for c in comp.citations}
+        pred_ids = {c["id"] for c in pred["citations"]}
         cit_ok = (len(gold_ids) == 0 and len(pred_ids) == 0) or bool(gold_ids & pred_ids)
         all_ok = (
-            dec.solvable_by_ai == gold["solvable_by_ai"]
-            and dec.requires_technical_team == gold["requires_technical_team"]
+            pred["solvable_by_ai"]["value"] == gold["solvable_by_ai"]
+            and pred["requires_technical_team"] == gold["requires_technical_team"]
             and cit_ok
         )
 

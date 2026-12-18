@@ -116,8 +116,8 @@ def retrieve_sources(
         code_conflict_penalty = -0.25 if (q_codes and doc_codes and not code_overlap) else 0.0
 
         score = min(1.0, max(0.0, bm25_score * 0.72 + code_bonus + cfg_bonus + version_bonus + mod_bonus + code_conflict_penalty))
-        # Do not let a weak module/version match pass without real lexical or code overlap
-        if not code_overlap and not cfg_overlap and bm25_score < 0.26:
+        # Require >=2 matched terms when there is no exact code/config overlap (prevents 1-word matches)
+        if not code_overlap and not cfg_overlap and (len(matched_terms) < 2 or bm25_score < 0.24):
             continue
         if score < min_score:
             continue
@@ -153,8 +153,8 @@ def retrieve_sources(
         bm25_score, matched_terms = _bm25_normalized(
             note_q_tokens, ndoc["tf"], ndoc["doc_len"], n_corpus
         )
-        # Require >=2 distinct matched terms or strong single-passage match for bullets
-        if len(matched_terms) < 2 and bm25_score < 0.38:
+        # Require >=2 distinct matched terms for module-note passages
+        if len(matched_terms) < 2:
             continue
         # Short bullet passages should not be over-penalized by long query wording
         doc_unique = set(ndoc.get("tokens") or [])
@@ -189,3 +189,32 @@ def retrieve_sources(
 
     note_hits = sorted(best_by_note.values(), key=lambda x: (-x.score, x.source_id))[:top_k_notes]
     return ticket_hits, note_hits
+
+
+def retrieve_nonsupport_score(
+    ticket: dict[str, Any],
+    index_data: dict[str, Any],
+    is_nonsupport_fn: Any,
+    exclude_ids: set[str] | None = None,
+) -> tuple[float, str | None]:
+    """Compute best BM25 similarity strictly against non-support KB tickets (A5)."""
+    excluded = exclude_ids or set()
+    subject = str(ticket.get("subject") or "")
+    description = str(ticket.get("description") or "")
+    attachments = str(ticket.get("attachments_text") or "")
+    q_tokens = tokenize(f"{subject} {subject} {description} {attachments}")
+    t_corpus = index_data["ticket_bm25"]
+
+    best_score = 0.0
+    best_id: str | None = None
+    for tdoc in index_data.get("tickets", []):
+        tid = tdoc["id"]
+        if tid in excluded or not is_nonsupport_fn(tdoc):
+            continue
+        bm25_score, matched = _bm25_normalized(q_tokens, tdoc["tf"], tdoc["doc_len"], t_corpus)
+        if len(matched) < 2:
+            continue
+        if bm25_score > best_score:
+            best_score = bm25_score
+            best_id = tid
+    return round(best_score, 4), best_id

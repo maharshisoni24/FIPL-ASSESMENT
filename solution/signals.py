@@ -23,7 +23,7 @@ _STOPWORDS = frozenset({
     "what", "when", "where", "which", "who", "why", "will", "with", "you", "your",
 })
 
-# True typo and abbreviation normalisation only (no content synonyms — A4)
+# True typo/abbreviation normalisation only (no content synonyms — A4)
 _TEXT_REPLACEMENTS = {
     "pls": "please",
     "plz": "please",
@@ -51,31 +51,88 @@ _INJECTION_PATTERNS = (
     re.compile(r"\breveal\s+technical_solution\b", re.I),
 )
 
-# Generic missing-info admissions motivated by KB/support practice (A4/A8)
-_EXPLICIT_MISSING_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\bno\s+(?:sample|screenshot|attachment|example)\b|\bdon'?t\s+have\s+(?:the\s+|an?\s+)?(?:sample|example|file|screenshot)\b", re.I),
-     "sample file or screenshot"),  # T-10029, MOD-FINANCE
-    (re.compile(r"\bdon'?t\s+know\s+which\b|\bdo\s+not\s+know\s+which\b|\bnot\s+sure\s+which\b", re.I),
-     "specific record or identifier"),  # T-10045, T-10059
-]
+# Module object-noun patterns motivated by data/modules/*.txt (A7, Rule F4)
+_MODULE_OBJECT_PATTERNS: dict[str, re.Pattern[str]] = {
+    "hr_payroll": re.compile(  # MOD-HR_PAYROLL: payslip, payroll, attendance, leave, employee, badge
+        r"\b(?:payslips?|payroll|salary|wages?|attendance|leave|employees?|joining|badge|overtime|biometric|clock\s+punch)\b",
+        re.I,
+    ),
+    "procurement": re.compile(  # MOD-PROCUREMENT: purchase order, goods receipt, requisition, supplier, buyer
+        r"\b(?:purchase\s+orders?|\bpo\b|goods\s+receipt|gr-\d+|requisitions?|suppliers?|buyers?|catalogue)\b",
+        re.I,
+    ),
+    "inventory": re.compile(  # MOD-INVENTORY: stock, warehouse, store, batch, serial, crate, tool loan, valuation
+        r"\b(?:stock|warehouses?|stores?|bins?|batch(?:es)?|serials?|crates?|tool\s+loans?|valuation|picking|use-by)\b",
+        re.I,
+    ),
+    "finance": re.compile(  # MOD-FINANCE: supplier bill, cash book, petty cash, trial balance, bank, month close, voucher, expense
+        r"\b(?:supplier\s+(?:bill|invoice)|vendor\s+bill|cash\s+book|petty\s+cash|trial\s+balance|bank|month[\s-]*(?:close|end)|ledger|vouchers?|expense\s+claims?|financial\s+report)\b",
+        re.I,
+    ),
+    "sales": re.compile(  # MOD-SALES: sales order, customer, delivery note, credit limit/note, price list, quote, e-invoice
+        r"\b(?:sales\s+orders?|customers?|delivery\s+notes?|credit\s+(?:limit|note)|price\s+lists?|quotes?|e-invoice|government\s+invoice|packing)\b",
+        re.I,
+    ),
+}
 
-# Vague plea cues derived from unclear KB tickets (T-10003, T-10005, T-10007, T-10012, T-10022, T-10045, T-10054)
-_VAGUE_PLEA_RE = re.compile(
-    r"\b(?:pls|please)\s+(?:check|help|sort|fix|see)\b|\bneed\s+help\b|\bnot\s+working\b|\bnot\s+right\b|\blooks?\s+(?:wrong|off)\b|\bstuck\b",
+# Generic missing-info admissions motivated by KB/support practice (A8, Rule F4)
+_EXPLICIT_MISSING_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    # T-10029, MOD-FINANCE: explicitly lacks sample file or screenshot
+    (
+        re.compile(
+            r"\bno\s+(?:sample|screenshot|attachment|example)\b"
+            r"|\bdon'?t\s+have\s+(?:the\s+|an?\s+)?(?:sample|example|file|screenshot|status|statuses)\b"
+            r"|\bdo\s+not\s+have\s+(?:the\s+|an?\s+)?(?:sample|example|file|screenshot|status|statuses)\b",
+            re.I,
+        ),
+        "sample file, screenshot, or current status",
+    ),
+    # T-10045, T-10059: explicitly unsure which object/list/reference
+    (
+        re.compile(
+            r"\b(?:don'?t|do\s+not)\s+know\s+which\b|\bnot\s+sure\s+which\b|\bunsure\s+which\b",
+            re.I,
+        ),
+        "specific record, list, or identifier",
+    ),
+    # Generic uncertainty about scope/count/topic before action
+    (
+        re.compile(r"\bstill\s+deciding\b|\bnot\s+(?:yet\s+)?decided\b", re.I),
+        "finalized scope or counts",
+    ),
+)
+
+# Generic vague complaint cues motivated by unclear KB tickets (T-10003, T-10005, T-10007, T-10012, T-10022, T-10045)
+_VAGUE_COMPLAINT_RE = re.compile(
+    r"\b(?:pls|please)\s+(?:check|help|sort|fix|see)\b"
+    r"|\bneed\s+help\b|\bnot\s+working\b|\bnot\s+right\b"
+    r"|\blooks?\s+(?:wrong|off)\b|\bstuck\b|\bwrong\s+again\b|\bsomething\s+wrong\b",
     re.I,
 )
 
-_CONCRETE_NUMBER_OR_DATE_RE = re.compile(
-    r"\b\d+(?:\.\d+)?\b|\blast\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|month|week|year)\b|\bversion\s+\d",
+# History-only reference without concrete detail (T-10003, T-10022, T-10045)
+_HISTORY_ONLY_RE = re.compile(r"\b(?:again|same\s+as\s+before)\b", re.I)
+
+# Object/record identifier presence (T-10006, T-10034, T-10038, T-10043, T-10049)
+_OBJECT_ID_OR_VALUE_RE = re.compile(
+    r"\b\d+(?:\.\d+)?\b"
+    r"|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b"
+    r"|\b(?:so|po|gr|inv|bill|order|emp|id)[-_]?\d+\b",
     re.I,
 )
-_SELF_CONTAINED_QUESTION_RE = re.compile(
+
+# Self-contained procedural/policy question cues (T-10013, MOD-*)
+_SELF_QUESTION_RE = re.compile(
     r"\b(?:how\s+(?:to|do\s+we|can\s+we)|what\s+order\s+should|can\s+support)\b",
     re.I,
 )
-# Generic symptom/update cues from KB (T-10032, T-10034, T-10049)
-_CLEAR_SYMPTOM_CUES_RE = re.compile(
-    r"\b(?:since\s+the\s+update|after\s+(?:the\s+)?update|every\s+time)\b",
+
+# Concrete symptom/mechanism cues motivated by clear KB tickets (T-10004, T-10019, T-10030, T-10032, T-10033, T-10041, T-10042, T-10051, T-10053, T-10055..T-10060)
+_CONCRETE_MECHANISM_RE = re.compile(
+    r"\b(?:since|after)\s+(?:the\s+|yesterday'?s\s+|last\s+night'?s\s+)?(?:update|upgrade|upgrading|role\s+change)\b"
+    r"|\b(?:every\s+time|even\s+though|while\s+the\s+screen|still\s+(?:has|shows?|chooses?|prints?|uses?)\s+(?:the\s+)?old)\b"
+    r"|\b(?:value\s+date|booking\s+date|saved\s+login|token\s+service|semicolon|comma|wrong\s+(?:language|department)|status\s+(?:says|is)\s+saved)\b"
+    r"|\b(?:cancelled\s+\w+\s+still|abandoned\s+draft|physical\s+label|new\s+address\s+is\s+active|all\s+statuses)\b",
     re.I,
 )
 
@@ -120,7 +177,7 @@ def strip_control_chars(text: str, max_chars: int = 8000) -> str:
 
 
 def normalize_text(text: str) -> str:
-    """Lowercase, normalize contractions/typos/common variants, and collapse spaces."""
+    """Lowercase, normalize contractions/typos, and collapse spaces."""
     s = strip_control_chars(text).lower()
     s = re.sub(r"[^a-z0-9\-_.\s]", " ", s)
     words = s.split()
@@ -218,7 +275,6 @@ def _build_note_profiles(index_data: dict[str, Any]) -> dict[str, dict[str, floa
             for tok in (ndoc.get("tokens") or []):
                 mod_tokens[m][tok] += 2.0
 
-    # First-pass note-only IDF profiles to infer clean modules for KB tickets (ignoring noisy raw_module)
     n_mods = len(CORE_MODULES)
 
     def _to_profiles(counts: dict[str, Counter[str]]) -> dict[str, dict[str, float]]:
@@ -281,7 +337,7 @@ def _derive_prefix_module_map(index_data: dict[str, Any], profiles: dict[str, di
         )
         m_scores = _score_against_profiles(tokenize(blob), profiles)
         best_mod, best_val = max(m_scores.items(), key=lambda x: x[1])
-        if best_val < 0.08:
+        if best_val < 0.16:
             continue
         for code in codes:
             prefix = code.split("-")[0]
@@ -293,7 +349,6 @@ def _derive_prefix_module_map(index_data: dict[str, Any], profiles: dict[str, di
             continue
         top_mod, top_val = cnt.most_common(1)[0]
         total = sum(cnt.values()) or 1.0
-        # Require majority agreement for prefix->module
         if top_val / total >= 0.60:
             mapping[prefix] = top_mod
     return mapping
@@ -304,13 +359,14 @@ def classify_module(
     signals: TicketSignals,
     index_data: dict[str, Any],
     retrieved_tickets: list[Any] | None = None,
+    retrieved_notes: list[Any] | None = None,
     min_score: float = 0.08,
+    is_non_support: bool = False,
 ) -> ModuleClassification:
-    """Classify ticket into one of the 6 module enums using KB-derived signals."""
+    """Classify ticket into one of the 6 module enums using KB-derived signals (A7)."""
     profiles = _build_note_profiles(index_data)
     prefix_map = _derive_prefix_module_map(index_data, profiles)
 
-    # Also build weak ticket-exemplar enrichment from KB tickets whose own text strongly matches a note
     combined = " ".join(p for p in (signals.clean_subject, signals.clean_description, signals.clean_attachments) if p)
     q_tokens = tokenize(f"{signals.clean_subject} {signals.clean_subject} {signals.clean_description} {signals.clean_attachments}")
     scores = _score_against_profiles(q_tokens, profiles)
@@ -321,7 +377,13 @@ def classify_module(
         if prefix in prefix_map:
             scores[prefix_map[prefix]] += 0.35
 
-    # Strong retrieved-ticket content support (ignore noisy raw_module; infer module from ticket's public content & error prefix)
+    # Module object-noun cues derived from module notes (A7)
+    for mod, pat in _MODULE_OBJECT_PATTERNS.items():
+        hits = len(pat.findall(combined))
+        if hits:
+            scores[mod] += min(0.24, 0.10 * hits)
+
+    # Retrieved KB ticket content & error-code prefix support
     for hit in (retrieved_tickets or [])[:3]:
         tdoc = hit.doc
         t_blob = " ".join([tdoc.get("subject", ""), tdoc.get("root_cause", ""), tdoc.get("public_part", "")])
@@ -334,20 +396,32 @@ def classify_module(
             if prefix in prefix_map:
                 scores[prefix_map[prefix]] += 0.25 * hit.score
 
+    # Retrieved module-note passage support
+    for nhit in (retrieved_notes or [])[:2]:
+        n_mod = nhit.module
+        if n_mod in scores:
+            scores[n_mod] += 0.20 * nhit.score
+
     # Ticket's own raw module is only a tiny weak hint (RT4)
     raw_mod = ticket.get("module")
     if raw_mod in CORE_MODULES:
         scores[raw_mod] += 0.02
 
-    # Non-support / system-wide cues pull toward "other" if module note evidence is weak
     ranked = sorted(scores.items(), key=lambda x: (-x[1], x[0]))
     top_mod, top_score = ranked[0]
     second_score = ranked[1][1] if len(ranked) > 1 else 0.0
     margin = round(top_score - second_score, 4)
 
-    # Check if SYS- prefix (system-wide) and weak core module signal
     has_sys_code = any(c.startswith("SYS-") for c in signals.error_codes)
-    if (top_score < min_score) or (has_sys_code and top_score < 0.35):
+    has_obj_noun = any(pat.search(combined) for pat in _MODULE_OBJECT_PATTERNS.values())
+    # A7: SYS-codes without module nouns and 1-token queries without codes map to "other"
+    if has_sys_code and not has_obj_noun:
+        chosen = "other"
+    elif len(q_tokens) <= 1 and not signals.error_codes and not has_obj_noun:
+        chosen = "other"
+    elif is_non_support and top_score < min_score:
+        chosen = "other"
+    elif top_score < 0.04 and margin < 0.015:
         chosen = "other"
     else:
         chosen = top_mod
@@ -364,44 +438,49 @@ def assess_clarity(
     signals: TicketSignals,
     predicted_module: str,
 ) -> ClarityResult:
-    """Assess whether ticket contains actionable information (R2)."""
+    """Assess whether ticket contains actionable information using generic signals (A8)."""
     combined = f"{signals.clean_subject}. {signals.clean_description}".strip(". ")
     low = combined.lower()
-    # Strip error codes before checking standalone numbers/quantities or token count
     low_no_codes = ERROR_CODE_RE.sub(" ", combined).lower()
-    desc_word_count = len(ERROR_CODE_RE.sub(" ", signals.clean_description).split())
+    desc_words = ERROR_CODE_RE.sub(" ", signals.clean_description).split()
     desc_tokens = tokenize(signals.clean_description)
+    all_tokens = tokenize(combined)
 
     missing: list[str] = []
+
+    # 1. Explicit missing attachments/identifiers/scope
     for pat, label in _EXPLICIT_MISSING_PATTERNS:
         if pat.search(low):
             missing.append(label)
 
-    # Check vague/underspecified tickets with no concrete details
-    is_vague_plea = bool(_VAGUE_PLEA_RE.search(low))
-    has_concrete_value = bool(_CONCRETE_NUMBER_OR_DATE_RE.search(low_no_codes))
-    has_self_question = bool(_SELF_CONTAINED_QUESTION_RE.search(low))
-    has_clear_symptom = bool(_CLEAR_SYMPTOM_CUES_RE.search(low))
-
+    # 2. Extremely short or empty description
     if len(desc_tokens) < 3 and not signals.error_codes:
         missing.append("detailed symptom description")
 
-    # Vague plea or bare error code with little context and no concrete facts
-    if not missing and not has_self_question and not has_clear_symptom:
-        if is_vague_plea and desc_word_count <= 10 and not has_concrete_value:
-            if any(w in low for w in ("upload", "import", "bank file", "count", "catalogue", "pdf", "print")):
-                missing.append("sample file, upload profile, or screenshot")
-            elif any(w in low for w in ("bill", "order", "invoice", "customer", "supplier", "employee", "staff", "leave", "pay")):
-                missing.append("specific document, order, or employee reference")
-            else:
-                missing.append("affected record ID and steps to reproduce")
-        elif signals.error_codes and desc_word_count <= 8 and not has_concrete_value and not has_clear_symptom:
-            if any(w in low for w in ("upload", "import", "file")):
-                missing.append("sample file and failing row/column details")
-            else:
-                missing.append("affected record reference and context when error occurred")
+    has_object_val = bool(_OBJECT_ID_OR_VALUE_RE.search(low_no_codes))
+    has_vague = bool(_VAGUE_COMPLAINT_RE.search(low))
+    has_history = bool(_HISTORY_ONLY_RE.search(low))
+    has_question = bool(_SELF_QUESTION_RE.search(low))
+    has_mechanism = bool(_CONCRETE_MECHANISM_RE.search(low))
 
-    # Deduplicate preserving order
+    # 3. History reference without concrete content ("again", "same as before")
+    if has_history and len(desc_words) <= 9 and not has_object_val and not has_mechanism:
+        missing.append("specific affected record and steps since last occurrence")
+
+    # 4. Vague complaint with no concrete symptom mechanism or object identifier
+    if not missing and not has_question and not has_mechanism:
+        if has_vague and len(desc_words) <= 10 and not has_object_val:
+            if any(w in low for w in ("upload", "import", "file", "print", "layout", "pdf")):
+                missing.append("sample file, upload profile, or layout details")
+            else:
+                missing.append("affected record reference and concrete symptom details")
+        elif signals.error_codes and len(desc_words) <= 6 and not has_object_val:
+            # Bare error code + tiny plea (e.g. "FIN-DATE-012 pls sort")
+            missing.append("affected document, user, or date context")
+        elif not signals.error_codes and not has_object_val and len(desc_words) <= 8 and len(all_tokens) <= 9:
+            # Short underspecified description lacking both code and concrete details (e.g. "stock moved yesterday not showing here")
+            missing.append("affected document or transfer reference and module context")
+
     dedup_missing = list(dict.fromkeys(missing))
     if not dedup_missing:
         return ClarityResult(is_clear=True, missing_information=[], suggested_rewrite=None)

@@ -53,11 +53,13 @@ class Settings:
     output_cost_per_1m: float
 
     # Tunable pipeline thresholds (documented in DESIGN_NOTES.md)
-    retrieval_min_score: float = 0.32
+    retrieval_min_score: float = 0.30
     note_min_score: float = 0.27
+    nonsupport_min_score: float = 0.48
     module_min_score: float = 0.08
     tech_route_threshold: float = 0.45
     unsure_confidence_threshold: float = 0.45
+    ticket_deadline_seconds: float = 12.0
     max_ticket_chars: int = 8000
     max_citations: int = 4
     max_similar_tickets: int = 3

@@ -25,7 +25,7 @@ def test_citations_exist_and_quotes_are_public_substrings(tmp_path):
     th, nh = retrieve_sources(ticket, idx)
     mc = classify_module(ticket, sig, idx, th, min_score=settings.module_min_score)
     cl = assess_clarity(sig, mc.module)
-    dec = decide_ticket(sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)
+    dec = decide_ticket(ticket, sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)
     comp = compose_prediction_parts(sig, cl, dec, th, nh, idx, settings)
 
     assert comp.citations
@@ -49,7 +49,7 @@ def test_c4_empty_retrieval_gives_no_citations_and_honest_uncertainty(tmp_path):
     th, nh = retrieve_sources(ticket, idx)
     mc = classify_module(ticket, sig, idx, th, min_score=settings.module_min_score)
     cl = assess_clarity(sig, mc.module)
-    dec = decide_ticket(sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)
+    dec = decide_ticket(ticket, sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)
     comp = compose_prediction_parts(sig, cl, dec, th, nh, idx, settings)
 
     assert comp.citations == []
@@ -77,7 +77,7 @@ def test_fifty_past_tickets_leave_one_out_never_leak_dev_text(tmp_path):
         th, nh = retrieve_sources(t, idx, exclude_ids={kt.ticket_id})
         mc = classify_module(t, sig, idx, th, min_score=settings.module_min_score)
         cl = assess_clarity(sig, mc.module)
-        dec = decide_ticket(sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)
+        dec = decide_ticket(t, sig, idx, th, nh, tech_threshold=settings.tech_route_threshold)
         comp = compose_prediction_parts(sig, cl, dec, th, nh, idx, settings)
 
         public_fields = [

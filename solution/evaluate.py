@@ -37,12 +37,24 @@ def predict_one(
             note_min_score=settings.note_min_score,
             exclude_ids=exclude_ids,
         )
+        decision = decide_ticket(
+            ticket,
+            signals,
+            index_data,
+            ticket_hits,
+            note_hits,
+            tech_threshold=settings.tech_route_threshold,
+            nonsupport_min_score=settings.nonsupport_min_score,
+            exclude_ids=exclude_ids,
+        )
         mod_cls = classify_module(
             ticket,
             signals,
             index_data,
             retrieved_tickets=ticket_hits,
+            retrieved_notes=note_hits,
             min_score=settings.module_min_score,
+            is_non_support=(not decision.solvable_by_ai),
         )
         # Re-query module-note passages with predicted module hint if initial note retrieval was empty
         if not note_hits and mod_cls.module != "other":
@@ -56,13 +68,6 @@ def predict_one(
             )
 
         clarity = assess_clarity(signals, mod_cls.module)
-        decision = decide_ticket(
-            signals,
-            index_data,
-            ticket_hits,
-            note_hits,
-            tech_threshold=settings.tech_route_threshold,
-        )
         comp = compose_prediction_parts(
             signals,
             clarity,
@@ -125,6 +130,7 @@ def predict_one(
             "debug": {
                 "module_score": mod_cls.score,
                 "tech_score": decision.tech_score,
+                "tech_reasons": list(decision.tech_reasons),
                 "injection_flagged": signals.injection_flagged,
                 "leak_scrubbed": comp.leak_scrubbed,
                 "error_codes": list(signals.error_codes),

@@ -22,7 +22,7 @@ def test_empty_citations_always_low_confidence(tmp_path):
     th, nh = retrieve_sources(t, idx)
     mc = classify_module(t, sig, idx, th, min_score=settings.module_min_score)
     cl = assess_clarity(sig, mc.module)
-    dec = decide_ticket(sig, idx, th, nh)
+    dec = decide_ticket(t, sig, idx, th, nh)
     comp = compose_prediction_parts(sig, cl, dec, th, nh, idx, settings)
     conf = compute_confidence(sig, comp.clarity, dec, th, nh, comp.citations)
 
@@ -52,7 +52,7 @@ def test_exact_code_clear_ticket_higher_than_unclear_ticket(tmp_path):
         th, nh = retrieve_sources(t, idx)
         mc = classify_module(t, sig, idx, th, min_score=settings.module_min_score)
         cl = assess_clarity(sig, mc.module)
-        dec = decide_ticket(sig, idx, th, nh)
+        dec = decide_ticket(t, sig, idx, th, nh)
         comp = compose_prediction_parts(sig, cl, dec, th, nh, idx, settings)
         return compute_confidence(sig, comp.clarity, dec, th, nh, comp.citations)
 
