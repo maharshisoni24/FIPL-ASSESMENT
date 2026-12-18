@@ -23,6 +23,7 @@ def predict_one(
     ticket: dict[str, Any],
     index_data: dict[str, Any],
     settings: Settings,
+    exclude_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     """Run full ticket pipeline on one untrusted ticket dict, never raising."""
     t0 = start_timer()
@@ -34,6 +35,7 @@ def predict_one(
             index_data,
             min_score=settings.retrieval_min_score,
             note_min_score=settings.note_min_score,
+            exclude_ids=exclude_ids,
         )
         mod_cls = classify_module(
             ticket,
@@ -50,6 +52,7 @@ def predict_one(
                 predicted_module=mod_cls.module,
                 min_score=settings.retrieval_min_score,
                 note_min_score=settings.note_min_score,
+                exclude_ids=exclude_ids,
             )
 
         clarity = assess_clarity(signals, mod_cls.module)
